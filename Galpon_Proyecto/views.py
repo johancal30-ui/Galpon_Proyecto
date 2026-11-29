@@ -1,7 +1,11 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test 
-from django.db.models import Sum, Avg
+from django.db.models import Sum, Avg, Q
+from decimal import Decimal, InvalidOperation
+from django.utils.http import urlencode
+from .models import Cliente, Abono, TipoCubeta
+from .models import ProduccionTipo, NOMBRE_SIN_CLASIFICAR, recalcular_tipos, actualizar_totales, sobrantes_antes
 from django.utils import timezone
 from datetime import date
 from datetime import datetime
@@ -25,111 +29,247 @@ from django.db.models import Sum
 from django.core.paginator import Paginator
 
 # PRODUCCIÓN (JOHAN)
+
+# PRODUCCIÓN (JOHAN)
+class StockInsuficiente(Exception):
+    """Se usa para cancelar un cambio que dejaría el stock en negativo."""
+    pass
+
+
+def stock_total_cubetas():
+    producidas = RegistroProduccion.objects.aggregate(t=Sum('cantidad_cubetas'))['t'] or 0
+    vendidas = Venta.objects.aggregate(t=Sum('cantidad_cubetas'))['t'] or 0
+    return producidas - vendidas
+
+
+def leer_numero(texto, nombre, errores, maximo=1000000):
+    """Convierte lo escrito en un entero >= 0. Si está vacío cuenta como 0."""
+    texto = (texto or '').strip().replace('.', '').replace(' ', '')
+    if texto == '':
+        return 0
+    if not (texto.isascii() and texto.isdigit()):
+        errores.append(f"{nombre}: escribe solo números enteros, sin negativos ni decimales.")
+        return 0
+    numero = int(texto)
+    if numero > maximo:
+        errores.append(f"{nombre}: la cantidad es demasiado grande.")
+        return 0
+    return numero
+
+
+def leer_formulario_produccion(request, tipos):
+    """Lee y valida el formulario. Devuelve fecha, huevos por tipo, rotos y la lista de errores."""
+    errores = []
+    try:
+        fecha = datetime.strptime(request.POST.get('fecha', ''), '%Y-%m-%d').date()
+        if fecha > timezone.localdate():
+            errores.append("La fecha no puede ser futura.")
+    except ValueError:
+        fecha = None
+        errores.append("La fecha no es válida.")
+
+    huevos = {}
+    for t in tipos:
+        huevos[t.id] = leer_numero(request.POST.get(f'huevos_{t.id}'), f"Cubeta {t.nombre}", errores)
+    rotos = leer_numero(request.POST.get('cantidad_huevos_rotos'), "Huevos rotos", errores)
+
+    if not errores and sum(huevos.values()) + rotos == 0:
+        errores.append("Escribe los huevos de al menos un tipo (o los huevos rotos).")
+    return fecha, huevos, rotos, errores
+
+
+def mensaje_sin_stock(despues):
+    return (f"No se puede: ya se vendieron cubetas que dependen de este registro y quedarían "
+            f"{-despues} vendidas de más. Primero ajusta o elimina esas ventas.")
+
+
+def guardar_produccion(registro, fecha, rotos, huevos_por_tipo, tipos):
+    """Guarda el registro y sus tipos, y recalcula cubetas y sobrantes. O se guarda todo o nada."""
+    stock_antes = stock_total_cubetas()
+    with transaction.atomic():
+        registro.fecha = fecha
+        registro.cantidad_huevos_rotos = rotos
+        registro.save()
+        existentes = {d.tipo_id: d for d in registro.detalles.all()}
+        for t in tipos:
+            cantidad = huevos_por_tipo[t.id]
+            fila = existentes.get(t.id)
+            if cantidad > 0:
+                if fila:
+                    fila.huevos = cantidad
+                    fila.save(update_fields=['huevos'])
+                else:
+                    ProduccionTipo.objects.create(registro=registro, tipo=t, huevos=cantidad)
+            elif fila:
+                fila.delete()
+        recalcular_tipos(tipos)
+        actualizar_totales({registro.pk})
+        despues = stock_total_cubetas()
+        if despues < 0 and despues < stock_antes:
+            raise StockInsuficiente(mensaje_sin_stock(despues))
+
+
+def resumen_registro(registro):
+    partes = []
+    for d in registro.detalles.select_related('tipo'):
+        texto = f"{d.tipo.nombre}: {d.cubetas} {'cubeta' if d.cubetas == 1 else 'cubetas'}"
+        if d.sobrantes:
+            texto += f" (sobran {d.sobrantes} huevos)"
+        partes.append(texto)
+    return "Registro guardado. " + (" · ".join(partes) if partes else "Solo huevos rotos.")
+
+
+def campos_formulario(tipos, valores, fecha, registro_id=None):
+    """Una entrada por tipo: lo escrito y los huevos que venían sobrando de antes."""
+    return [{
+        'tipo': t,
+        'valor': valores.get(t.id, ''),
+        'previos': sobrantes_antes(t, fecha, registro_id),
+    } for t in tipos]
+
+
 def registrar_produccion(request):
+    hoy = timezone.localdate()
+    tipos = list(TipoCubeta.objects.filter(activo=True))
+    valores, rotos_valor, fecha_valor = {}, '', hoy.isoformat()
+
     if request.method == 'POST':
-        huevos = request.POST.get('cantidad_huevos')
-        cubetas = request.POST.get('cantidad_cubetas')
-        rotos = request.POST.get('cantidad_huevos_rotos') or '0'
-        fecha_texto = request.POST.get('fecha')                      
-
-        if not huevos or not cubetas or not fecha_texto:             #fecha_texto
-            messages.error(request, "Por favor, complete todos los campos.")
-        else:
-            # convertir y validar la fecha
+        fecha, huevos, rotos, errores = leer_formulario_produccion(request, tipos)
+        if not errores:
             try:
-                fecha = datetime.strptime(fecha_texto, '%Y-%m-%d').date()
-            except ValueError:
-                fecha = None
+                registro = RegistroProduccion(cantidad_huevos=0, cantidad_cubetas=0)
+                guardar_produccion(registro, fecha, rotos, huevos, tipos)
+                messages.success(request, resumen_registro(registro))
+                return redirect('registrar_produccion')
+            except StockInsuficiente as e:
+                errores.append(str(e))
+        for e in errores:
+            messages.error(request, e)
+        # Se devuelve lo que la persona escribió para que no lo pierda
+        valores = {t.id: request.POST.get(f'huevos_{t.id}', '') for t in tipos}
+        rotos_valor = request.POST.get('cantidad_huevos_rotos', '')
+        fecha_valor = request.POST.get('fecha', '') or fecha_valor
 
-            if fecha is None:                                        #
-                messages.error(request, "La fecha no es válida")
-            elif fecha > timezone.localdate():                       
-                messages.error(request, "La fecha no puede ser futura")
-            else:
-                try:
-                    huevos = int(huevos)
-                    cubetas = int(cubetas)
-                    rotos = int(rotos)
-                    if huevos <= 0 or cubetas <= 0:
-                        messages.error(request, "La cantidad debe ser un número entero mayor a cero")
-                    elif rotos < 0:
-                        messages.error(request, "Los huevos rotos deben ser un número entero mayor o igual a cero")
-                    elif rotos > huevos:
-                        messages.error(request, "Los huevos rotos no pueden superar el total recolectado")
-                    else:
-                        RegistroProduccion.objects.create(
-                            fecha=fecha,                             
-                            cantidad_huevos=huevos,
-                            cantidad_huevos_rotos=rotos,
-                            cantidad_cubetas=cubetas
-                        )
-                        messages.success(request, "Registro guardado exitosamente")
-                        return redirect('registrar_produccion')
-                except (ValueError, TypeError):
-                    messages.error(request, "La cantidad debe ser un número entero mayor a cero")
-
-    registros_qs = RegistroProduccion.objects.order_by('-fecha', '-id')
+    # Tabla de registros: una columna por tipo (y "Sin clasificar" solo si hay registros viejos)
+    columnas = list(TipoCubeta.objects.filter(Q(activo=True) | Q(producciones__isnull=False)).distinct())
+    registros_qs = RegistroProduccion.objects.order_by('-fecha', '-id').prefetch_related('detalles')
     paginator = Paginator(registros_qs, 5)
     registros = paginator.get_page(request.GET.get('page'))
     rango_paginas = paginator.get_elided_page_range(registros.number, on_each_side=1, on_ends=1)
+    for r in registros:
+        por_tipo = {d.tipo_id: d for d in r.detalles.all()}
+        r.celdas = [por_tipo.get(c.id) for c in columnas]
 
+    campos = campos_formulario(tipos, valores, hoy)
     return render(request, 'produccion.html', {
         'registros': registros,
         'rango_paginas': rango_paginas,
-        'hoy': timezone.localdate(),
+        'columnas': columnas,
+        'campos': campos,
+        'sobrantes_actuales': [c for c in campos if c['previos']],
+        'rotos_valor': rotos_valor,
+        'fecha_valor': fecha_valor,
+        'hoy': hoy,
     })
 
 
 def editar_produccion(request, pk):
     registro = get_object_or_404(RegistroProduccion, pk=pk)
+    if registro.detalles.filter(tipo__nombre=NOMBRE_SIN_CLASIFICAR).exists():
+        messages.error(request, "Este registro es anterior a los tipos de cubeta (sin clasificar). "
+                                "Elimínalo y créalo de nuevo con sus tipos.")
+        return redirect('registrar_produccion')
+
+    tipos = list(TipoCubeta.objects.filter(Q(activo=True) | Q(producciones__registro=registro)).distinct())
+    valores = {d.tipo_id: str(d.huevos) for d in registro.detalles.all()}
+    rotos_valor = str(registro.cantidad_huevos_rotos)
+    fecha_valor = registro.fecha.isoformat()
+
     if request.method == 'POST':
-        huevos = request.POST.get('cantidad_huevos')
-        cubetas = request.POST.get('cantidad_cubetas')
-        rotos = request.POST.get('cantidad_huevos_rotos') or '0'
-        fecha_texto = request.POST.get('fecha')                      
-
-        # convertir y validar la fecha
-        try:
-            fecha = datetime.strptime(fecha_texto, '%Y-%m-%d').date()
-        except (ValueError, TypeError):
-            fecha = None
-
-        if fecha is None:                                            
-            messages.error(request, "La fecha no es válida")
-        elif fecha > timezone.localdate():                          
-            messages.error(request, "La fecha no puede ser futura")
-        else:
+        fecha, huevos, rotos, errores = leer_formulario_produccion(request, tipos)
+        if not errores:
             try:
-                huevos = int(huevos)
-                cubetas = int(cubetas)
-                rotos = int(rotos)
-                if huevos <= 0 or cubetas <= 0:
-                    messages.error(request, "La cantidad debe ser un número entero mayor a cero")
-                elif rotos < 0:
-                    messages.error(request, "Los huevos rotos deben ser un número entero mayor o igual a cero")
-                elif rotos > huevos:
-                    messages.error(request, "Los huevos rotos no pueden superar el total recolectado")
-                else:
-                    registro.fecha = fecha                           # NUEVO
-                    registro.cantidad_huevos = huevos
-                    registro.cantidad_huevos_rotos = rotos
-                    registro.cantidad_cubetas = cubetas
-                    registro.save()
-                    messages.success(request, "Registro actualizado exitosamente")
-                    return redirect('registrar_produccion')
-            except (ValueError, TypeError):
-                messages.error(request, "La cantidad debe ser un número entero mayor a cero")
+                guardar_produccion(registro, fecha, rotos, huevos, tipos)
+                messages.success(request, "Registro actualizado. " + resumen_registro(registro).replace("Registro guardado. ", ""))
+                return redirect('registrar_produccion')
+            except StockInsuficiente as e:
+                errores.append(str(e))
+                registro.refresh_from_db()
+        for e in errores:
+            messages.error(request, e)
+        valores = {t.id: request.POST.get(f'huevos_{t.id}', '') for t in tipos}
+        rotos_valor = request.POST.get('cantidad_huevos_rotos', '')
+        fecha_valor = request.POST.get('fecha', '') or fecha_valor
 
-    return render(request, 'produccion_editar.html', {'registro': registro})
+    return render(request, 'produccion_editar.html', {
+        'registro': registro,
+        'campos': campos_formulario(tipos, valores, registro.fecha, registro.id),
+        'rotos_valor': rotos_valor,
+        'fecha_valor': fecha_valor,
+        'hoy': timezone.localdate(),
+    })
+
+
 def eliminar_produccion(request, pk):
     registro = get_object_or_404(RegistroProduccion, pk=pk)
 
     if request.method == 'POST':
-        registro.delete()
-        messages.success(request, "Registro eliminado exitosamente")
+        tipos = [d.tipo for d in registro.detalles.select_related('tipo')]
+        stock_antes = stock_total_cubetas()
+        try:
+            with transaction.atomic():
+                registro.delete()
+                recalcular_tipos(tipos)   # los sobrantes de los registros siguientes se acomodan solos
+                despues = stock_total_cubetas()
+                if despues < 0 and despues < stock_antes:
+                    raise StockInsuficiente(mensaje_sin_stock(despues))
+            messages.success(request, "Registro eliminado exitosamente")
+        except StockInsuficiente as e:
+            messages.error(request, str(e))
         return redirect('registrar_produccion')
 
     return render(request, 'produccion_eliminar.html', {'registro': registro})
+
+# PRECIOS DE LAS CUBETAS (JOHAN)
+@login_required
+def precios_cubeta(request):
+    tipos = list(TipoCubeta.objects.filter(activo=True))
+    escrito = {}   # lo que la persona escribió, para no perderlo si hay un error
+
+    if request.method == 'POST':
+        nuevos = {}
+        hay_error = False
+        for t in tipos:
+            texto = request.POST.get(f'precio_{t.id}', '').strip()
+            escrito[t.id] = texto
+            try:
+                precio = Decimal(texto.replace(".", "").replace(",", ".")).quantize(Decimal('0.01'))
+                if not precio.is_finite() or precio <= 0:
+                    raise InvalidOperation
+                if precio > Decimal('9999999'):
+                    messages.error(request, f"El precio de {t.nombre} es demasiado alto.")
+                    hay_error = True
+                    continue
+                nuevos[t.id] = precio
+            except InvalidOperation:
+                messages.error(request, f"El precio de {t.nombre} debe ser un número mayor a cero.")
+                hay_error = True
+
+        if not hay_error:
+            cambios = []
+            for t in tipos:
+                if t.precio != nuevos[t.id]:
+                    cambios.append(f"{t.nombre}: {formato_cop(t.precio)} → {formato_cop(nuevos[t.id])}")
+                    t.precio = nuevos[t.id]
+                    t.save(update_fields=['precio'])
+            if cambios:
+                messages.success(request, "Precios actualizados. " + " · ".join(cambios))
+            else:
+                messages.success(request, "No hubo cambios en los precios.")
+            return redirect('precios_cubeta')
+
+    filas = [(t, escrito.get(t.id, str(int(t.precio)))) for t in tipos]
+    return render(request, 'precios.html', {'filas': filas})
 
 # CONSUMO DIARIO (JHON)
 
@@ -297,6 +437,8 @@ def registrar_venta(request):
         cantidad = request.POST.get('cantidad_cubetas', '')
         precio = request.POST.get('precio_unitario', '')
         fecha_texto = request.POST.get('fecha','').strip()
+        pago_texto = request.POST.get('pago_ahora', '').strip()
+        pago = Decimal('0')
 
         cantidad_int = None
         precio_float = None
@@ -341,7 +483,18 @@ def registrar_venta(request):
                         error_manual = "La fecha de la venta no puede ser futura."
                 except ValueError:
                     error_manual = "La fecha de la venta no es válida."
-
+        # Validar "Pagó ahora" (opcional)
+        if error_manual is None and pago_texto:
+            try:
+                pago = Decimal(pago_texto.replace(".", "").replace(",", ".")).quantize(Decimal('0.01'))
+                total_venta = (Decimal(cantidad_int) * Decimal(str(precio_float))).quantize(Decimal('0.01'))
+                if pago < 0:
+                    error_manual = "Lo que pagó no puede ser negativo."
+                elif pago > total_venta:
+                    error_manual = (f"Lo que pagó ({formato_cop(pago)}) no puede ser mayor "
+                                    f"al total de la venta ({formato_cop(total_venta)}).")
+            except InvalidOperation:
+                error_manual = "Lo que pagó debe ser un número válido."
         # Verificar stock disponible
         if error_manual is None:
             total_producido = RegistroProduccion.objects.aggregate(
@@ -359,19 +512,37 @@ def registrar_venta(request):
 
         # Si todo está bien, guardar
         if error_manual is None:
-            venta = Venta(
-                cliente=cliente_obj,
-                cantidad_cubetas=cantidad_int,
-                precio_unitario=precio_float,
-                cantidad_huevos=cantidad_int * 30,
-                total=cantidad_int * precio_float,
-                fecha=fecha_venta,
-                registrado_por=request.user,
-            )
-            venta.save()
-            messages.success(request, f'Venta registrada. Total: ${venta.total}')
-            return redirect('registrar_venta')
+                        # La venta y el abono se guardan juntos: o se guardan los dos o ninguno
+            with transaction.atomic():
+                venta = Venta(
+                    cliente=cliente_obj,
+                    cantidad_cubetas=cantidad_int,
+                    precio_unitario=precio_float,
+                    cantidad_huevos=cantidad_int * 30,
+                    total=cantidad_int * precio_float,
+                    fecha=fecha_venta,
+                    registrado_por=request.user,
+                )
+                venta.save()
+                if pago > 0:
+                    Abono.objects.create(
+                        cliente=cliente_obj,
+                        fecha=fecha_venta,
+                        monto=pago,
+                        nota=f'Pago al momento de la venta del {fecha_venta:%d/%m/%Y}',
+                        registrado_por=request.user,
+                    )
 
+            mensaje = f'Venta registrada. Total: {formato_cop(venta.total)}.'
+            if pago > 0:
+                mensaje += f' Pagó {formato_cop(pago)}.'
+            deuda = cliente_obj.deuda
+            if deuda > 0:
+                mensaje += f' {cliente_obj.nombre} debe ahora {formato_cop(deuda)}.'
+            else:
+                mensaje += f' {cliente_obj.nombre} está al día.'
+            messages.success(request, mensaje)
+            return redirect('registrar_venta')
     total_producido = RegistroProduccion.objects.aggregate(
         total=Sum('cantidad_cubetas')
     )['total'] or 0
@@ -380,10 +551,20 @@ def registrar_venta(request):
     )['total'] or 0
     stock_disponible = total_producido - total_vendido
 
-    hoy = timezone.now().date()
+    hoy = timezone.localdate()
     ingresos_hoy = Venta.objects.filter(fecha=hoy).aggregate(
         total=Sum('total')
     )['total'] or 0
+
+    # Lo cobrado hoy (abonos del día)
+    cobrado_hoy = Abono.objects.filter(fecha=hoy).aggregate(
+        total=Sum('monto')
+    )['total'] or 0
+
+    # Por cobrar: lo que deben los clientes que tienen deuda
+    vendido_x_cliente = dict(Venta.objects.order_by().values_list('cliente').annotate(t=Sum('total')))
+    abonado_x_cliente = dict(Abono.objects.order_by().values_list('cliente').annotate(t=Sum('monto')))
+    por_cobrar = sum(max(t - abonado_x_cliente.get(c, 0), 0) for c, t in vendido_x_cliente.items())
 
     ventas_qs = Venta.objects.select_related('cliente').order_by('-fecha', '-id')
     paginator = Paginator(ventas_qs, 5)
@@ -404,6 +585,9 @@ def registrar_venta(request):
         'hoy': timezone.localdate(),
         'clientes': Cliente.objects.all(),
         'rango_paginas': rango_paginas,
+        'cobrado_hoy': formato_cop(cobrado_hoy),
+        'por_cobrar': formato_cop(por_cobrar),
+        'hay_por_cobrar': por_cobrar > 0,
     })
 
 @login_required
@@ -1038,11 +1222,11 @@ def descargar_reporte_excel(request):
 @login_required
 def registrar_cliente(request):
     error_manual = None
- 
+
     if request.method == 'POST':
         nombre = request.POST.get('nombre', '').strip()
         telefono = request.POST.get('telefono', '').strip()
- 
+
         if not nombre:
             error_manual = "El nombre del cliente es obligatorio."
         elif Cliente.objects.filter(nombre__iexact=nombre).exists():
@@ -1051,9 +1235,40 @@ def registrar_cliente(request):
             Cliente.objects.create(nombre=nombre, telefono=telefono)
             messages.success(request, 'Cliente registrado correctamente.')
             return redirect('registrar_cliente')
- 
+
+    # Búsqueda: ?q=texto (por nombre o teléfono)
+    busqueda = request.GET.get('q', '').strip()
+    clientes_qs = Cliente.objects.all()
+    if busqueda:
+        clientes_qs = clientes_qs.filter(
+            Q(nombre__icontains=busqueda) | Q(telefono__icontains=busqueda)
+        )
+
+    # Paginación: 5 clientes por página
+    paginator = Paginator(clientes_qs, 5)
+    clientes = paginator.get_page(request.GET.get('page'))
+    rango_paginas = paginator.get_elided_page_range(clientes.number, on_each_side=1, on_ends=1)
+
+    # Resumen de cada cliente de la página (con formato de pesos)
+    for c in clientes:
+        comprado = c.total_comprado
+        pagado = c.total_pagado
+        deuda = comprado - pagado
+        c.cubetas = c.cubetas_compradas
+        c.comprado_form = formato_cop(comprado)
+        c.pagado_form = formato_cop(pagado)
+        c.debe = deuda > 0
+        c.a_favor = deuda < 0
+        c.deuda_form = formato_cop(abs(deuda))
+
+    # Para que la búsqueda no se pierda al cambiar de página
+    filtros = '&' + urlencode({'q': busqueda}) if busqueda else ''
+
     return render(request, 'cliente.html', {
-        'clientes': Cliente.objects.all(),
+        'clientes': clientes,
+        'rango_paginas': rango_paginas,
+        'busqueda': busqueda,
+        'filtros': filtros,
         'error_manual': error_manual,
     })
 
@@ -1233,3 +1448,165 @@ def reporte_rentabilidad(request):
             context['error_fechas'] = "Formato de fecha inválido."
 
     return render(request, 'reporte_rentabilidad.html', context)
+
+@login_required
+def detalle_cliente(request, pk):
+    cliente = get_object_or_404(Cliente, pk=pk)
+    hoy = timezone.localdate()
+    error_abono = None
+    error_fechas = None
+
+    # Totales generales del cliente
+    comprado = cliente.total_comprado
+    pagado = cliente.total_pagado
+    deuda = comprado - pagado
+
+    # ---------- Registrar un abono (formulario) ----------
+    if request.method == 'POST':
+        monto_texto = request.POST.get('monto', '').strip()
+        fecha_texto = request.POST.get('fecha', '').strip()
+        nota = request.POST.get('nota', '').strip()
+
+        monto = None
+        fecha = None
+
+        # Monto (mismo formato que el precio de las ventas: 50000 o 50.000)
+        if not monto_texto:
+            error_abono = "El monto del abono es obligatorio."
+        else:
+            try:
+                monto = Decimal(monto_texto.replace('.', '').replace(',', '.')).quantize(Decimal('0.01'))
+                if monto <= 0:
+                    error_abono = "El monto debe ser mayor a cero."
+            except InvalidOperation:
+                error_abono = "El monto debe ser un número válido."
+
+        # Fecha
+        if error_abono is None:
+            try:
+                fecha = datetime.strptime(fecha_texto, '%Y-%m-%d').date()
+                if fecha > hoy:
+                    error_abono = "La fecha del abono no puede ser futura."
+            except ValueError:
+                error_abono = "La fecha del abono no es válida."
+
+        # No se puede abonar más de lo que debe
+        if error_abono is None and monto > deuda:
+            error_abono = (f"El abono ({formato_cop(monto)}) supera lo que debe "
+                           f"el cliente ({formato_cop(deuda)}).")
+
+        # Nota
+        if error_abono is None and len(nota) > 200:
+            error_abono = "La nota no puede pasar de 200 caracteres."
+
+        if error_abono is None:
+            Abono.objects.create(
+                cliente=cliente,
+                fecha=fecha,
+                monto=monto,
+                nota=nota,
+                registrado_por=request.user,
+            )
+            messages.success(request, f'Abono de {formato_cop(monto)} registrado.')
+            return redirect('detalle_cliente', pk=cliente.pk)
+
+    # ---------- Consulta por fechas (?desde=...&hasta=...) ----------
+    desde = hasta = None
+    try:
+        desde_texto = request.GET.get('desde', '').strip()
+        hasta_texto = request.GET.get('hasta', '').strip()
+        if desde_texto:
+            desde = datetime.strptime(desde_texto, '%Y-%m-%d').date()
+        if hasta_texto:
+            hasta = datetime.strptime(hasta_texto, '%Y-%m-%d').date()
+    except ValueError:
+        desde = hasta = None
+        error_fechas = "Alguna de las fechas no es válida."
+
+    if desde and hasta and desde > hasta:
+        desde = hasta = None
+        error_fechas = "La fecha «Desde» no puede ser posterior a la fecha «Hasta»."
+
+    ventas_qs = cliente.ventas.order_by('-fecha', '-id')
+    abonos_qs = cliente.abonos.select_related('registrado_por').order_by('-fecha', '-id')
+    if desde:
+        ventas_qs = ventas_qs.filter(fecha__gte=desde)
+        abonos_qs = abonos_qs.filter(fecha__gte=desde)
+    if hasta:
+        ventas_qs = ventas_qs.filter(fecha__lte=hasta)
+        abonos_qs = abonos_qs.filter(fecha__lte=hasta)
+
+    # Resumen del período (solo si hay fechas elegidas)
+    periodo = None
+    if desde or hasta:
+        periodo = {
+            'cubetas': ventas_qs.aggregate(t=Sum('cantidad_cubetas'))['t'] or 0,
+            'comprado': formato_cop(ventas_qs.aggregate(t=Sum('total'))['t']),
+            'abonado': formato_cop(abonos_qs.aggregate(t=Sum('monto'))['t']),
+        }
+
+    # Para que las fechas no se pierdan al cambiar de página
+    params = {}
+    if desde:
+        params['desde'] = desde.isoformat()
+    if hasta:
+        params['hasta'] = hasta.isoformat()
+    filtros = '&' + urlencode(params) if params else ''
+
+    # Dos tablas paginadas (5 por página), cada una con su propio ?page_...
+    pag_ventas = Paginator(ventas_qs, 5)
+    ventas = pag_ventas.get_page(request.GET.get('page_ventas'))
+    rango_ventas = pag_ventas.get_elided_page_range(ventas.number, on_each_side=1, on_ends=1)
+
+    pag_abonos = Paginator(abonos_qs, 5)
+    abonos = pag_abonos.get_page(request.GET.get('page_abonos'))
+    rango_abonos = pag_abonos.get_elided_page_range(abonos.number, on_each_side=1, on_ends=1)
+
+    for v in ventas:
+        v.precio_form = formato_cop(v.precio_unitario)
+        v.total_form = formato_cop(v.total)
+    for a in abonos:
+        a.monto_form = formato_cop(a.monto)
+
+    return render(request, 'cliente_detalle.html', {
+        'cliente': cliente,
+        'cubetas_total': cliente.cubetas_compradas,
+        'comprado_form': formato_cop(comprado),
+        'pagado_form': formato_cop(pagado),
+        'deuda_form': formato_cop(abs(deuda)),
+        'debe': deuda > 0,
+        'a_favor': deuda < 0,
+        'ventas': ventas,
+        'rango_ventas': rango_ventas,
+        'abonos': abonos,
+        'rango_abonos': rango_abonos,
+        'desde': desde.isoformat() if desde else '',
+        'hasta': hasta.isoformat() if hasta else '',
+        'desde_fecha': desde,
+        'hasta_fecha': hasta,
+        'periodo': periodo,
+        'filtros': filtros,
+        'error_fechas': error_fechas,
+        'error_abono': error_abono,
+        'fecha_form': request.POST.get('fecha') or hoy.strftime('%Y-%m-%d'),
+        'hoy': hoy,
+    })
+
+
+@login_required
+@user_passes_test(lambda u: u.is_superuser)
+def eliminar_abono(request, pk):
+    abono = get_object_or_404(Abono, pk=pk)
+    cliente_pk = abono.cliente_id
+
+    if request.method == 'POST':
+        abono.delete()
+        messages.success(request, 'Abono eliminado.')
+        return redirect('detalle_cliente', pk=cliente_pk)
+
+    abono.monto_form = formato_cop(abono.monto)
+    deuda_despues = formato_cop(abono.cliente.deuda + abono.monto)
+    return render(request, 'abono_eliminar.html', {
+        'abono': abono,
+        'deuda_despues': deuda_despues,
+    })

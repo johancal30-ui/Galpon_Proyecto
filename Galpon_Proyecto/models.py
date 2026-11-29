@@ -2,6 +2,7 @@ from django.db import models
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.contrib.auth.models import User
+from django.db.models import Q
 
 # REGISTRO DE PRODUCCIÓN (JOHAN)
 
@@ -19,7 +20,91 @@ class RegistroProduccion(models.Model):
     def __str__(self):
         return f"Registro {self.fecha} - {self.cantidad_huevos} huevos / {self.cantidad_cubetas} cubetas"
 
+# TIPOS DE CUBETA Y SUS PRECIOS (JOHAN)
+class TipoCubeta(models.Model):
+    nombre = models.CharField(max_length=30, unique=True)
+    precio = models.DecimalField(max_digits=10, decimal_places=2, default=0, help_text="Precio de venta por cubeta")
+    activo = models.BooleanField(default=True, help_text="Si está apagado, no aparece al registrar producción ni ventas")
+    orden = models.PositiveSmallIntegerField(default=0)
 
+    class Meta:
+        ordering = ['orden', 'id']
+
+    def __str__(self):
+        return self.nombre
+
+# PRODUCCIÓN POR TIPO DE CUBETA (JOHAN)
+# Cada registro diario tiene una fila por cada tipo de cubeta que se recogió ese día.
+NOMBRE_SIN_CLASIFICAR = 'Sin clasificar'
+HUEVOS_POR_CUBETA = 30
+
+
+class ProduccionTipo(models.Model):
+    registro = models.ForeignKey(RegistroProduccion, on_delete=models.CASCADE, related_name='detalles')
+    tipo = models.ForeignKey(TipoCubeta, on_delete=models.PROTECT, related_name='producciones')
+    huevos = models.PositiveIntegerField(help_text="Huevos de este tipo que se recogieron ese día")
+    cubetas = models.PositiveIntegerField(default=0, help_text="Cubetas completas (se calcula solo)")
+    sobrantes = models.PositiveSmallIntegerField(default=0, help_text="Huevos que quedan sin completar cubeta (se calcula solo)")
+
+    class Meta:
+        ordering = ['tipo__orden', 'tipo_id']
+        constraints = [
+            models.UniqueConstraint(fields=['registro', 'tipo'], name='un_tipo_por_registro'),
+        ]
+
+    def __str__(self):
+        return f"{self.registro.fecha} - {self.tipo}: {self.huevos} huevos"
+
+
+def recalcular_tipos(tipos):
+    """
+    Recalcula las cubetas y los sobrantes de los tipos indicados.
+    Los huevos que sobran (menos de 30) pasan al siguiente registro del mismo tipo.
+    Después actualiza los totales del registro diario (huevos y cubetas).
+    """
+    registros_tocados = set()
+    for tipo in tipos:
+        if tipo.nombre == NOMBRE_SIN_CLASIFICAR:
+            continue   # los registros viejos se dejan como estaban
+        detalles = list(
+            ProduccionTipo.objects.filter(tipo=tipo).order_by('registro__fecha', 'registro_id')
+        )
+        sobra = 0
+        for d in detalles:
+            total = d.huevos + sobra
+            d.cubetas = total // HUEVOS_POR_CUBETA
+            d.sobrantes = total % HUEVOS_POR_CUBETA
+            sobra = d.sobrantes
+        ProduccionTipo.objects.bulk_update(detalles, ['cubetas', 'sobrantes'])
+        registros_tocados.update(d.registro_id for d in detalles)
+    actualizar_totales(registros_tocados)
+
+
+def actualizar_totales(registros_ids):
+    """El registro diario guarda la suma de sus tipos (así los reportes siguen funcionando)."""
+    if not registros_ids:
+        return
+    sumas = (ProduccionTipo.objects.filter(registro_id__in=registros_ids)
+             .values('registro_id')
+             .annotate(h=models.Sum('huevos'), c=models.Sum('cubetas')))
+    por_registro = {s['registro_id']: s for s in sumas}
+    registros = list(RegistroProduccion.objects.filter(pk__in=registros_ids))
+    for r in registros:
+        s = por_registro.get(r.pk)
+        r.cantidad_huevos = s['h'] if s else 0
+        r.cantidad_cubetas = s['c'] if s else 0
+    RegistroProduccion.objects.bulk_update(registros, ['cantidad_huevos', 'cantidad_cubetas'])
+
+
+def sobrantes_antes(tipo, fecha, registro_id=None):
+    """Huevos que venían sobrando de este tipo justo antes de la fecha (y del registro) indicados."""
+    qs = ProduccionTipo.objects.filter(tipo=tipo)
+    if registro_id is None:
+        qs = qs.filter(registro__fecha__lte=fecha)
+    else:
+        qs = qs.filter(Q(registro__fecha__lt=fecha) | Q(registro__fecha=fecha, registro_id__lt=registro_id))
+    ultimo = qs.order_by('-registro__fecha', '-registro_id').first()
+    return ultimo.sobrantes if ultimo else 0
 
 # REGISTRO DE CONSUMO DE ALIMENTO (JHON)
 class RegistroConsumo(models.Model):
@@ -236,17 +321,50 @@ class GastoOperativo(models.Model):
         return f"{self.get_categoria_display()} - ${self.monto}"
 
     # JOHAN CLIENTESS
+# JOHAN CLIENTES
 class Cliente(models.Model):
-        nombre = models.CharField(max_length=100, unique=True)
-        telefono = models.CharField(max_length=20, blank=True)
-        creado_en = models.DateTimeField(auto_now_add=True)
- 
-        class Meta:
-            ordering = ['nombre']
- 
-        def __str__(self):
-            return self.nombre
-# ... (tus otros modelos) ...
+    nombre = models.CharField(max_length=100, unique=True)
+    telefono = models.CharField(max_length=20, blank=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['nombre']
+
+    def __str__(self):
+        return self.nombre
+
+    # Resúmenes del cliente: se calculan con sus ventas y sus abonos
+    @property
+    def cubetas_compradas(self):
+        return self.ventas.aggregate(total=models.Sum('cantidad_cubetas'))['total'] or 0
+
+    @property
+    def total_comprado(self):
+        return self.ventas.aggregate(total=models.Sum('total'))['total'] or 0
+
+    @property
+    def total_pagado(self):
+        return self.abonos.aggregate(total=models.Sum('monto'))['total'] or 0
+
+    @property
+    def deuda(self):
+        return self.total_comprado - self.total_pagado
+
+
+# PAGOS (ABONOS) DE LOS CLIENTES
+class Abono(models.Model):
+    cliente = models.ForeignKey('Cliente', on_delete=models.PROTECT, related_name='abonos')
+    fecha = models.DateField(default=timezone.localdate)
+    monto = models.DecimalField(max_digits=12, decimal_places=2)
+    nota = models.CharField(max_length=200, blank=True)
+    registrado_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-fecha', '-id']
+
+    def __str__(self):
+        return f"{self.fecha} - {self.cliente} - ${self.monto}"
 
 # SEGUIMIENTO DE VACUNACIÓN (JEFFRY - HU-005)
 class RegistroVacunacion(models.Model):

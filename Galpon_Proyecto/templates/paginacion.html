@@ -1,4 +1,4 @@
-{# Barra de paginación reutilizable. Variables que recibe: pagina (la página actual), rango (los números a mostrar) y ancla (id de la tabla a la que volver) #}
+{# Barra de paginación reutilizable. Variables: pagina (la página actual), rango (los números a mostrar), ancla (id de la tabla a la que volver) y param (opcional: nombre del parámetro de página, por defecto page) #}
 <style>
     /* ---------- Paginación ---------- */
     .paginacion-caja {
@@ -51,8 +51,8 @@
 
     <div class="paginacion">
         {% if pagina.has_previous %}
-            <a href="?page=1{{ filtros }}#{{ ancla }}" title="Primera">&laquo;</a>
-            <a href="?page={{ pagina.previous_page_number }}{{ filtros }}#{{ ancla }}" title="Anterior">&lsaquo;</a>
+            <a href="?{{ param|default:'page' }}=1{{ filtros }}#{{ ancla }}" title="Primera">&laquo;</a>
+            <a href="?{{ param|default:'page' }}={{ pagina.previous_page_number }}{{ filtros }}#{{ ancla }}" title="Anterior">&lsaquo;</a>
         {% else %}
             <span class="pag-item desactivado">&laquo;</span>
             <span class="pag-item desactivado">&lsaquo;</span>
@@ -64,13 +64,13 @@
             {% elif p == pagina.number %}
                 <span class="pag-item activa">{{ p }}</span>
             {% else %}
-                <a href="?page={{ p }}{{ filtros }}#{{ ancla }}">{{ p }}</a>
+                <a href="?{{ param|default:'page' }}={{ p }}{{ filtros }}#{{ ancla }}">{{ p }}</a>
             {% endif %}
         {% endfor %}
 
         {% if pagina.has_next %}
-            <a href="?page={{ pagina.next_page_number }}{{ filtros }}#{{ ancla }}" title="Siguiente">&rsaquo;</a>
-            <a href="?page={{ pagina.paginator.num_pages }}{{ filtros }}#{{ ancla }}" title="Última">&raquo;</a>
+            <a href="?{{ param|default:'page' }}={{ pagina.next_page_number }}{{ filtros }}#{{ ancla }}" title="Siguiente">&rsaquo;</a>
+            <a href="?{{ param|default:'page' }}={{ pagina.paginator.num_pages }}{{ filtros }}#{{ ancla }}" title="Última">&raquo;</a>
         {% else %}
             <span class="pag-item desactivado">&rsaquo;</span>
             <span class="pag-item desactivado">&raquo;</span>

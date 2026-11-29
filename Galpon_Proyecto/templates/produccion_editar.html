@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Editar Producción - Galpón Proyecto</title>
+    <title>Editar producción - Galpón Castillo</title>
     <style>
         :root {
             --sol: #F7C948;
@@ -133,7 +133,7 @@
         .acciones-form button, .acciones-form .btn { flex: 1 1 180px; }
 
         .tabla-wrapper { overflow-x: auto; border: 2px solid var(--borde); border-radius: var(--radio); margin-top: 18px; background: #FFFAF2; }
-        table { width: 100%; border-collapse: collapse; font-size: 0.92rem; min-width: 520px; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.92rem; min-width: 560px; }
         th, td { padding: 13px 16px; border-bottom: 1px solid var(--borde); text-align: left; white-space: nowrap; }
         th { background: var(--tarjeta-hover); font-size: .76rem; text-transform: uppercase; letter-spacing: .7px; color: var(--suave); }
         tbody tr:hover { background: var(--tarjeta); }
@@ -183,12 +183,27 @@
             h1 { font-size: 1.4rem; }
             th, td { padding: 11px 12px; }
         }
+
+        /* ---------- Producción por tipo de cubeta ---------- */
+        .subtitulo { display: block; margin-top: 20px; font-weight: 700; font-size: .9rem; }
+        .tipos-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 10px; }
+        .tipo-card { background: #fff; border: 2px solid var(--borde); border-radius: 12px; padding: 14px; transition: border-color .2s; }
+        .tipo-card.con-datos { border-color: var(--naranja-fuerte); }
+        .tipo-card label { font-size: 1.05rem; }
+        .tipo-card input { margin-top: 8px; }
+        .tipo-card .calc { min-height: 1.4em; margin: 8px 0 0; font-size: .84rem; font-weight: 600; color: var(--suave); }
+        .aviso-sobrantes { background: #FFFAF2; border: 2px dashed var(--borde); border-radius: var(--radio); padding: 12px 18px; margin: 18px 0 0; font-size: .92rem; color: var(--tinta); }
+        .celda { line-height: 1.2; }
+        .celda b { font-size: 1.05rem; }
+        .celda small { display: block; color: var(--suave); font-size: .74rem; font-weight: 600; }
+        .celda-vacia { color: #B79A7C; }
+        @media (max-width: 380px) { .tipos-grid { grid-template-columns: 1fr; } }
     </style>
 </head>
 <body>
     <div class="container">
         <a class="volver" href="{% url 'registrar_produccion' %}">← Volver a producción</a>
-        <h1>✏️ Editar Registro de Producción</h1>
+        <h1>📝 Editar registro de producción</h1>
 
         {% if messages %}
           {% for message in messages %}
@@ -200,18 +215,7 @@
 
         <form method="post">
             {% csrf_token %}
-            <label for="fecha">Fecha:</label>
-            <input type="date" id="fecha" name="fecha" value="{{ registro.fecha|date:'Y-m-d' }}">
-
-            <label for="cantidad_huevos">Cantidad de huevos recolectados:</label>
-            <input type="text" inputmode="numeric" id="cantidad_huevos" name="cantidad_huevos" value="{{ registro.cantidad_huevos }}">
-
-            <label for="cantidad_huevos_rotos">Cantidad de huevos rotos:</label>
-            <input type="text" inputmode="numeric" id="cantidad_huevos_rotos" name="cantidad_huevos_rotos" value="{{ registro.cantidad_huevos_rotos }}">
-
-            <label for="cantidad_cubetas">Número de cubetas armadas:</label>
-            <input type="text" inputmode="numeric" id="cantidad_cubetas" name="cantidad_cubetas" value="{{ registro.cantidad_cubetas }}">
-
+            {% include 'produccion_campos.html' %}
             <div class="acciones-form">
                 <button type="submit">Guardar cambios</button>
                 <a class="btn btn-gris" href="{% url 'registrar_produccion' %}">Cancelar</a>

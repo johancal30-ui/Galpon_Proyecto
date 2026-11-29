@@ -133,7 +133,7 @@
         .acciones-form button, .acciones-form .btn { flex: 1 1 180px; }
 
         .tabla-wrapper { overflow-x: auto; border: 2px solid var(--borde); border-radius: var(--radio); margin-top: 18px; background: #FFFAF2; }
-        table { width: 100%; border-collapse: collapse; font-size: 0.92rem; min-width: 520px; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.92rem; min-width: 560px; }
         th, td { padding: 13px 16px; border-bottom: 1px solid var(--borde); text-align: left; white-space: nowrap; }
         th { background: var(--tarjeta-hover); font-size: .76rem; text-transform: uppercase; letter-spacing: .7px; color: var(--suave); }
         tbody tr:hover { background: var(--tarjeta); }
@@ -183,6 +183,21 @@
             h1 { font-size: 1.4rem; }
             th, td { padding: 11px 12px; }
         }
+
+        /* ---------- Producción por tipo de cubeta ---------- */
+        .subtitulo { display: block; margin-top: 20px; font-weight: 700; font-size: .9rem; }
+        .tipos-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 10px; }
+        .tipo-card { background: #fff; border: 2px solid var(--borde); border-radius: 12px; padding: 14px; transition: border-color .2s; }
+        .tipo-card.con-datos { border-color: var(--naranja-fuerte); }
+        .tipo-card label { font-size: 1.05rem; }
+        .tipo-card input { margin-top: 8px; }
+        .tipo-card .calc { min-height: 1.4em; margin: 8px 0 0; font-size: .84rem; font-weight: 600; color: var(--suave); }
+        .aviso-sobrantes { background: #FFFAF2; border: 2px dashed var(--borde); border-radius: var(--radio); padding: 12px 18px; margin: 18px 0 0; font-size: .92rem; color: var(--tinta); }
+        .celda { line-height: 1.2; }
+        .celda b { font-size: 1.05rem; }
+        .celda small { display: block; color: var(--suave); font-size: .74rem; font-weight: 600; }
+        .celda-vacia { color: #B79A7C; }
+        @media (max-width: 380px) { .tipos-grid { grid-template-columns: 1fr; } }
     </style>
 </head>
 <body>
@@ -198,42 +213,44 @@
           {% endfor %}
         {% endif %}
 
+        {% if sobrantes_actuales %}
+        <div class="aviso-sobrantes">
+            🥚 <b>Huevos sueltos que se suman al próximo registro:</b>
+            {% for c in sobrantes_actuales %}{{ c.tipo.nombre }}: {{ c.previos }}{% if not forloop.last %} · {% endif %}{% endfor %}
+        </div>
+        {% endif %}
+
         <form method="post">
             {% csrf_token %}
-            <label for="fecha">Fecha:</label>
-            <input type="date" id="fecha" name="fecha" value="{{ hoy|date:'Y-m-d' }}" max="{{ hoy|date:'Y-m-d' }}">
-
-            <label for="cantidad_huevos">Cantidad de huevos recolectados:</label>
-            <input type="text" inputmode="numeric" id="cantidad_huevos" name="cantidad_huevos" placeholder="Ej: 1200">
-
-            <label for="cantidad_huevos_rotos">Cantidad de huevos rotos:</label>
-            <input type="text" inputmode="numeric" id="cantidad_huevos_rotos" name="cantidad_huevos_rotos" value="0" placeholder="Ej: 0">
-
-            <label for="cantidad_cubetas">Número de cubetas armadas:</label>
-            <input type="text" inputmode="numeric" id="cantidad_cubetas" name="cantidad_cubetas" placeholder="Ej: 40">
-
+            {% include 'produccion_campos.html' %}
             <button type="submit">Guardar registro</button>
         </form>
 
         <h3 id="registros-produccion">Registros existentes</h3>
+        <p>En cada tipo se ve el número de cubetas y debajo los huevos recogidos.</p>
         <div class="tabla-wrapper">
             <table>
                 <thead>
                     <tr>
                         <th>Fecha</th>
-                        <th>Huevos</th>
+                        {% for col in columnas %}<th>{{ col.nombre }}</th>{% endfor %}
                         <th>Rotos</th>
-                        <th>Cubetas</th>
                         <th>Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for registro in registros %}
                     <tr>
-                        <td>{{ registro.fecha }}</td>
-                        <td>{{ registro.cantidad_huevos }}</td>
+                        <td>{{ registro.fecha|date:"d/m/Y" }}</td>
+                        {% for celda in registro.celdas %}
+                        <td>
+                            {% if celda %}
+                            <div class="celda"><b>{{ celda.cubetas }}</b> <span style="font-size:.8rem;">cub.</span>
+                                <small>{{ celda.huevos }} huevos{% if celda.sobrantes %} · sobran {{ celda.sobrantes }}{% endif %}</small></div>
+                            {% else %}<span class="celda-vacia">—</span>{% endif %}
+                        </td>
+                        {% endfor %}
                         <td>{{ registro.cantidad_huevos_rotos }}</td>
-                        <td>{{ registro.cantidad_cubetas }}</td>
                         <td>
                             <a class="accion editar" href="{% url 'editar_produccion' registro.id %}" title="Editar">📝</a>
                             <a class="accion eliminar" href="{% url 'eliminar_produccion' registro.id %}" title="Eliminar">🗑️</a>
@@ -241,7 +258,7 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="5" class="vacio">No hay registros todavía.</td>
+                        <td colspan="{{ columnas|length|add:3 }}" class="vacio">No hay registros todavía.</td>
                     </tr>
                     {% endfor %}
                 </tbody>
