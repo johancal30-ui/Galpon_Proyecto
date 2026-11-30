@@ -206,9 +206,9 @@ class VentaForm(FechaRegistroForm):
 
     def clean_cliente(self):
         cliente = self.cleaned_data.get('cliente')
-        if not cliente or not cliente.strip():
+        if not cliente or not cliente:
             raise forms.ValidationError('El nombre del cliente es obligatorio.')
-        return cliente.strip()
+        return cliente
 
     def clean_cantidad_cubetas(self):
         cantidad = self.cleaned_data.get('cantidad_cubetas')

@@ -420,10 +420,7 @@ def registrar_alimento(request):
                 registrado_por=request.user,
             )
             alimento.save()
-            
-            # 👇 AQUÍ ESTÁ EL CAMBIO: Usamos formato_cop en lugar de imprimir el float directo
-            messages.success(request, f'Ingreso registrado. Costo total: {formato_cop(alimento.costo_total)}')
-            
+            messages.success(request, f'Ingreso registrado. Costo total: ${alimento.costo_total}')
             return redirect('registrar_alimento')
 
     # Calcular el stock por tipo (suma de todos los registros)
