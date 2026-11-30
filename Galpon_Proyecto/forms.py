@@ -78,21 +78,21 @@ class RegistroProduccionForm(FechaRegistroForm):
 class RegistroConsumoForm(forms.ModelForm):
     class Meta:
         model = RegistroConsumo
-        fields = ['poblacion_gallinas', 'bultos_consumidos']
+        fields = ['tipo_alimento', 'poblacion_gallinas', 'bultos_consumidos']
         widgets = {
-            'poblacion_gallinas': forms.NumberInput(attrs={
-                'class': 'form-control'
-            }),
-            'bultos_consumidos': forms.NumberInput(attrs={
-                'class': 'form-control',
-                'step': '0.01'
-            }),
+            'tipo_alimento': forms.Select(attrs={'class': 'form-control'}),
+            'poblacion_gallinas': forms.NumberInput(attrs={'class': 'form-control'}),
+            'bultos_consumidos': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
         }
         labels = {
+            'tipo_alimento': 'Tipo de alimento',
             'poblacion_gallinas': 'Población de gallinas',
             'bultos_consumidos': 'Bultos de alimento gastados hoy',
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['tipo_alimento'].required = True
 class FormularioConLote(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

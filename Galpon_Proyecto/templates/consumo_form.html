@@ -170,7 +170,9 @@
         margin-bottom: 10px;
     }
 
-    .campo-alimento input {
+    /* CAMBIO: se agregó "select" para que el desplegable tenga el mismo estilo */
+    .campo-alimento input,
+    .campo-alimento select {
         width: 100%;
         box-sizing: border-box;
         padding: 13px 15px;
@@ -183,7 +185,8 @@
         color: var(--cafe);
     }
 
-    .campo-alimento input:focus {
+    .campo-alimento input:focus,
+    .campo-alimento select:focus {
         border-color: var(--naranja-fuerte);
         box-shadow: 0 0 0 4px rgba(242, 158, 76, .15);
     }
@@ -199,6 +202,30 @@
         margin-top: 8px;
         font-size: .9rem;
         font-weight: 600;
+    }
+
+    /* NUEVO: recuadro de stock por tipo */
+    .stock-tipos {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 18px;
+    }
+
+    .stock-tipo-item {
+        flex: 1 1 140px;
+        background: var(--durazno);
+        border: 1px solid var(--borde);
+        border-left: 4px solid var(--naranja);
+        border-radius: 10px;
+        padding: 10px 14px;
+        font-size: .9rem;
+        color: var(--cafe);
+    }
+
+    .stock-tipo-item strong {
+        display: block;
+        font-size: 1.15rem;
     }
 
     /* Botón confirmar */
@@ -363,6 +390,17 @@
                 {% endfor %}
             {% endif %}
 
+            <!-- NUEVO: STOCK POR TIPO -->
+            {% if stock_por_tipo %}
+                <div class="stock-tipos">
+                    {% for s in stock_por_tipo %}
+                        <div class="stock-tipo-item">
+                            {{ s.tipo }}
+                            <strong>{{ s.bultos|floatformat:"-2" }} bultos</strong>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
 
             <form method="post">
 
@@ -372,6 +410,29 @@
             {{ form.errors }}
         </div>
     {% endif %}
+
+                <!-- NUEVO: TIPO DE ALIMENTO -->
+                <div class="campo-alimento">
+
+                    <div class="campo-icono">🌽</div>
+
+                    <label for="{{ form.tipo_alimento.id_for_label }}">
+                        Tipo de alimento
+                    </label>
+
+                    {{ form.tipo_alimento }}
+
+                    <div class="ayuda">
+                        Elige de cuál alimento se descontarán los bultos.
+                    </div>
+
+                    {% if form.tipo_alimento.errors %}
+                        <div class="error-campo">
+                            ⚠️ {{ form.tipo_alimento.errors.0 }}
+                        </div>
+                    {% endif %}
+
+                </div>
 
                 <div class="campo-alimento">
 
@@ -423,6 +484,8 @@
                 <thead>
                     <tr style="background: #e8f2df; color: #245c38;">
                         <th style="padding: 5px;">Fecha</th>
+                        <!-- NUEVO: columna Tipo -->
+                        <th style="padding: 12px;">Tipo</th>
                         <th style="padding: 12px;">Gallinas</th>
                         <th style="padding: 12px;">Bultos consumidos</th>
                         <th style="padding: 12px;">Stock restante</th>
@@ -433,9 +496,16 @@
                     {% for registro in registros %}
                         <tr style="border-bottom: 1px solid #e3ecd9;">
                             <td style="padding: 7px;">{{ registro.fecha|date:"d/m/Y" }}</td>
+                            <td style="padding: 12px;">{{ registro.get_tipo_alimento_display|default:"—" }}</td>
                             <td style="padding: 12px;">{{ registro.poblacion_gallinas }}</td>
-                            <td style="padding: 12px;">{{ registro.bultos_consumidos }}</td>
-                            <td style="padding: 12px;">{{ registro.stock_restante }} bultos</td>
+                            <td style="padding: 12px;">{{ registro.bultos_consumidos|floatformat:"-2" }}</td>
+                            <td style="padding: 12px;">
+                                {% if registro.tipo_alimento %}
+                                    {{ registro.stock_restante|floatformat:"-2" }} bultos
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
                         </tr>
                     {% endfor %}
                 </tbody>

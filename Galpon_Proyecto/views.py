@@ -11,7 +11,7 @@ from .models import ProduccionTipo, NOMBRE_SIN_CLASIFICAR, recalcular_tipos, act
 from django.utils import timezone
 from datetime import date
 from datetime import datetime
-from .models import (RegistroProduccion, RegistroConsumo, RegistroMortalidad,Venta, Alimento, Inventario, AlertaStock, GastoOperativo)
+from .models import (RegistroProduccion, RegistroConsumo, RegistroMortalidad,Venta, Alimento, Inventario, AlertaStock, GastoOperativo, stock_alimento)
 from .forms import (RegistroConsumoForm, RegistroMortalidadForm,VentaForm, AlimentoForm, InventarioForm,AgregarBultosForm, GastoOperativoForm)
 from django.db import transaction#creado por johan para descargar reporte excel:
 from datetime import date
@@ -281,83 +281,33 @@ def precios_cubeta(request):
 def registrar_consumo(request):
     if request.method == 'POST':
         form = RegistroConsumoForm(request.POST)
-
         if form.is_valid():
-            registro = form.save(commit=False)
+            registro = form.save()
 
-            try:
-                with transaction.atomic():
-                    # Consultar el inventario de alimento
-                    inventario = Inventario.objects.select_for_update().get(
-                        tipo='alimento'
-                    )
-
-                    if registro.bultos_consumidos > inventario.stock_actual:
-                        form.add_error(
-                            'bultos_consumidos',
-                            f'Solo quedan {inventario.stock_actual} '
-                            f'bultos de alimento disponibles.'
-                        )
-                    else:
-                        # Guardar el stock existente antes del consumo
-                        registro.stock_disponible = inventario.stock_actual
-                        registro.save()
-
-                        # Descontar el consumo del inventario general
-                        inventario.stock_actual -= registro.bultos_consumidos
-                        inventario.save(
-                            update_fields=['stock_actual', 'actualizado_en']
-                        )
-
-                        # Actualizar las alertas de stock
-                        inventario.verificar_alerta()
-
-                        # Mostrar advertencia si el consumo es anómalo
-                        if registro.es_consumo_anomalo:
-                            messages.warning(
-                                request,
-                                f"Advertencia: Consumo anómalo "
-                                f"({registro.consumo_gramos_por_gallina} "
-                                f"g/gallina/día) para "
-                                f"{registro.poblacion_gallinas} gallinas. "
-                                f"Verifique un posible desperdicio o "
-                                f"problema de nutrición."
-                            )
-
-                        # Mostrar éxito tanto si es normal como anómalo
-                        messages.success(
-                            request,
-                            f"Registro guardado. Consumo: "
-                            f"{registro.consumo_gramos_por_gallina} "
-                            f"g/gallina/día. "
-                            f"Stock restante: "
-                            f"{inventario.stock_actual} bultos."
-                        )
-
-                        return redirect('registrar_consumo')
-
-            except Inventario.DoesNotExist:
-                form.add_error(
-                    None,
-                    'No existe un inventario de alimento configurado. '
-                    'Configure el inventario antes de registrar consumos.'
-                )
-
+            messages.success(
+                request,
+                f"Registro guardado. Consumo: "
+                f"{registro.consumo_gramos_por_gallina} g/gallina/día. "
+                f"Stock restante de {registro.get_tipo_alimento_display()}: "
+                f"{registro.stock_restante} bultos."
+            )
+            return redirect('registrar_consumo')
     else:
         form = RegistroConsumoForm()
 
     registros = RegistroConsumo.objects.all().order_by('-fecha', '-id')
     inventario = Inventario.objects.filter(tipo='alimento').first()
+    stock_por_tipo = [
+        {'tipo': nombre, 'bultos': stock_alimento(codigo)}
+        for codigo, nombre in Alimento.TIPOS
+    ]
 
-    return render(
-        request,
-        'consumo_form.html',
-        {
-            'form': form,
-            'registros': registros,
-            'inventario': inventario,
-        }
-    )
+    return render(request, 'consumo_form.html', {
+        'form': form,
+        'registros': registros,
+        'inventario': inventario,
+        'stock_por_tipo': stock_por_tipo,
+    })
 
 
 # MORTALIDAD (JEFFRY)
@@ -429,26 +379,36 @@ def mortalidad_editar(request, pk):
 
 # VENTAS (ANDRÉS)
 
+
 @login_required
 def registrar_venta(request):
     hoy = timezone.localdate()
+    error_manual = None
     form = VentaForm(initial={'fecha': hoy})
+
     if request.method == 'POST':
         with transaction.atomic():
             bloquear_stock_huevos()
             form = VentaForm(request.POST)
+
             if guardar_venta(form, request.user):
-                messages.success(request, f'Venta registrada. Total: ${form.instance.total}')
+                messages.success(
+                    request,
+                    f'Venta registrada. Total: {formato_cop(form.instance.total)}'
+                )
                 return redirect('registrar_venta')
 
         cliente_id = request.POST.get('cliente', '').strip()
-        cliente_obj = Cliente.objects.filter(pk=cliente_id).first() if cliente_id.isdigit() else None
+        cliente_obj = Cliente.objects.filter(
+            pk=cliente_id
+        ).first() if cliente_id.isdigit() else None
+
         cantidad = request.POST.get('cantidad_cubetas', '')
         precio = request.POST.get('precio_unitario', '')
-        fecha_texto = request.POST.get('fecha','').strip()
+        fecha_texto = request.POST.get('fecha', '').strip()
         pago_texto = request.POST.get('pago_ahora', '').strip()
-        pago = Decimal('0')
 
+        pago = Decimal('0')
         cantidad_int = None
         precio_float = None
         fecha_venta = None
@@ -463,11 +423,13 @@ def registrar_venta(request):
         else:
             try:
                 cantidad_int = int(cantidad)
+
                 if cantidad_int <= 0:
                     error_manual = "La cantidad debe ser mayor a cero."
+
             except (ValueError, TypeError):
                 error_manual = "La cantidad debe ser un número entero."
-    
+
         # Validar precio
         if error_manual is None:
             if not precio:
@@ -476,8 +438,10 @@ def registrar_venta(request):
                 try:
                     precio_limpio = str(precio).replace(".", "").replace(",", ".")
                     precio_float = float(precio_limpio)
+
                     if precio_float <= 0:
                         error_manual = "El precio debe ser mayor a cero."
+
                 except (ValueError, TypeError):
                     error_manual = "El precio debe ser un número válido."
 
@@ -485,25 +449,41 @@ def registrar_venta(request):
         if error_manual is None:
             if not fecha_texto:
                 error_manual = "La fecha de la venta es obligatoria."
-            else: 
+            else:
                 try:
-                    fecha_venta = datetime.strptime(fecha_texto, '%Y-%m-%d').date()
+                    fecha_venta = datetime.strptime(
+                        fecha_texto, '%Y-%m-%d'
+                    ).date()
+
                     if fecha_venta > timezone.localdate():
                         error_manual = "La fecha de la venta no puede ser futura."
+
                 except ValueError:
                     error_manual = "La fecha de la venta no es válida."
-        # Validar "Pagó ahora" (opcional)
+
+        # Validar pago inmediato
         if error_manual is None and pago_texto:
             try:
-                pago = Decimal(pago_texto.replace(".", "").replace(",", ".")).quantize(Decimal('0.01'))
-                total_venta = (Decimal(cantidad_int) * Decimal(str(precio_float))).quantize(Decimal('0.01'))
+                pago = Decimal(
+                    pago_texto.replace(".", "").replace(",", ".")
+                ).quantize(Decimal('0.01'))
+
+                total_venta = (
+                    Decimal(cantidad_int) * Decimal(str(precio_float))
+                ).quantize(Decimal('0.01'))
+
                 if pago < 0:
                     error_manual = "Lo que pagó no puede ser negativo."
+
                 elif pago > total_venta:
-                    error_manual = (f"Lo que pagó ({formato_cop(pago)}) no puede ser mayor "
-                                    f"al total de la venta ({formato_cop(total_venta)}).")
+                    error_manual = (
+                        f"Lo que pagó ({formato_cop(pago)}) no puede ser mayor "
+                        f"al total de la venta ({formato_cop(total_venta)})."
+                    )
+
             except InvalidOperation:
                 error_manual = "Lo que pagó debe ser un número válido."
+
         # Verificar stock disponible
         if error_manual is None:
             total_producido = RegistroProduccion.objects.aggregate(
@@ -517,22 +497,26 @@ def registrar_venta(request):
             stock_disponible = total_producido - total_vendido
 
             if cantidad_int > stock_disponible:
-                error_manual = f"Stock insuficiente. Solo hay {stock_disponible} cubetas disponibles."
+                error_manual = (
+                    f"Stock insuficiente. Solo hay "
+                    f"{stock_disponible} cubetas disponibles."
+                )
 
-        # Si todo está bien, guardar
+        # Guardar venta y abono
         if error_manual is None:
-                        # La venta y el abono se guardan juntos: o se guardan los dos o ninguno
             with transaction.atomic():
                 venta = Venta(
                     cliente=cliente_obj,
                     cantidad_cubetas=cantidad_int,
                     precio_unitario=precio_float,
-                    cantidad_huevos=cantidad_int * 30,
+                    cantidad_huevos=cantidad_int * HUEVOS_POR_CUBETA,
                     total=cantidad_int * precio_float,
                     fecha=fecha_venta,
                     registrado_por=request.user,
                 )
+
                 venta.save()
+
                 if pago > 0:
                     Abono.objects.create(
                         cliente=cliente_obj,
@@ -542,49 +526,86 @@ def registrar_venta(request):
                         registrado_por=request.user,
                     )
 
-            mensaje = f'Venta registrada. Total: {formato_cop(venta.total)}.'
+            mensaje = (
+                f'Venta registrada. Total: {formato_cop(venta.total)}.'
+            )
+
             if pago > 0:
                 mensaje += f' Pagó {formato_cop(pago)}.'
+
             deuda = cliente_obj.deuda
+
             if deuda > 0:
-                mensaje += f' {cliente_obj.nombre} debe ahora {formato_cop(deuda)}.'
+                mensaje += (
+                    f' {cliente_obj.nombre} debe ahora {formato_cop(deuda)}.'
+                )
             else:
                 mensaje += f' {cliente_obj.nombre} está al día.'
+
             messages.success(request, mensaje)
             return redirect('registrar_venta')
+
+    # Calcular stock disponible
     total_producido = RegistroProduccion.objects.aggregate(
         total=Sum('cantidad_cubetas')
     )['total'] or 0
+
     total_vendido = Venta.objects.aggregate(
         total=Sum('cantidad_cubetas')
     )['total'] or 0
+
     stock_disponible = total_producido - total_vendido
 
-    hoy = timezone.localdate()
+    # Calcular ingresos del día
     ingresos_hoy = Venta.objects.filter(fecha=hoy).aggregate(
         total=Sum('total')
     )['total'] or 0
 
-    # Lo cobrado hoy (abonos del día)
+    # Calcular lo cobrado hoy
     cobrado_hoy = Abono.objects.filter(fecha=hoy).aggregate(
         total=Sum('monto')
     )['total'] or 0
 
-    # Por cobrar: lo que deben los clientes que tienen deuda
-    vendido_x_cliente = dict(Venta.objects.order_by().values_list('cliente').annotate(t=Sum('total')))
-    abonado_x_cliente = dict(Abono.objects.order_by().values_list('cliente').annotate(t=Sum('monto')))
-    por_cobrar = sum(max(t - abonado_x_cliente.get(c, 0), 0) for c, t in vendido_x_cliente.items())
+    # Calcular cuentas pendientes de cobro
+    vendido_x_cliente = dict(
+        Venta.objects.order_by().values_list('cliente').annotate(
+            t=Sum('total')
+        )
+    )
 
-    ventas_qs = Venta.objects.select_related('cliente').order_by('-fecha', '-id')
+    abonado_x_cliente = dict(
+        Abono.objects.order_by().values_list('cliente').annotate(
+            t=Sum('monto')
+        )
+    )
+
+    por_cobrar = sum(
+        max(t - abonado_x_cliente.get(c, 0), 0)
+        for c, t in vendido_x_cliente.items()
+    )
+
+    # Consultar ventas y paginación
+    ventas_qs = Venta.objects.select_related(
+        'cliente'
+    ).order_by('-fecha', '-id')
+
     paginator = Paginator(ventas_qs, 5)
     ventas = paginator.get_page(request.GET.get('page'))
-    rango_paginas = paginator.get_elided_page_range(ventas.number, on_each_side=1, on_ends=1)
 
-    ingresos_hoy = f"{int(ingresos_hoy):,}".replace(",", ".")
+    rango_paginas = paginator.get_elided_page_range(
+        ventas.number,
+        on_each_side=1,
+        on_ends=1
+    )
+
+    # Formatear valores
+    ingresos_hoy = formato_cop(ingresos_hoy)
+
     for v in ventas:
-        v.total_form = f"{int(v.total):,}".replace(",", ".")
-        v.precio_form = f"{int(v.precio_unitario):,}".replace(",", ".")
+        v.total_form = formato_cop(v.total)
+        v.precio_form = formato_cop(v.precio_unitario)
 
+    # Mostrar plantilla
     return render(request, 'venta.html', {
         'form': form,
         'hoy': hoy,
@@ -592,25 +613,12 @@ def registrar_venta(request):
         'error_manual': error_manual,
         'stock_disponible': stock_disponible,
         'ingresos_hoy': ingresos_hoy,
-        'hoy': timezone.localdate(),
         'clientes': Cliente.objects.all(),
         'rango_paginas': rango_paginas,
         'cobrado_hoy': formato_cop(cobrado_hoy),
         'por_cobrar': formato_cop(por_cobrar),
         'hay_por_cobrar': por_cobrar > 0,
     })
-    venta = form.save(commit=False)
-    huevos_disponibles = stock_huevos(excluir_venta=venta.pk)[venta.clasificacion]
-    cubetas_disponibles = max(huevos_disponibles // HUEVOS_POR_CUBETA, 0)
-    if venta.cantidad_cubetas > cubetas_disponibles:
-        etiqueta = venta.get_clasificacion_display() or 'Sin clasificar'
-        form.add_error('cantidad_cubetas', f'Solo hay {cubetas_disponibles} cubetas disponibles de la clasificación {etiqueta}.')
-        return False
-
-    venta.cantidad_huevos = venta.cantidad_cubetas * HUEVOS_POR_CUBETA
-    venta.registrado_por = usuario
-    venta.save()
-    return True
 
 
 @login_required
@@ -741,7 +749,7 @@ def registrar_alimento(request):
     stock_por_tipo = []
     for codigo, nombre in Alimento.TIPOS:
         registros = Alimento.objects.filter(tipo=codigo)
-        total_bultos = registros.aggregate(Sum('cantidad_bultos'))['cantidad_bultos__sum'] or 0
+        total_bultos = stock_alimento(codigo)
         costo_total = registros.aggregate(Sum('costo_total'))['costo_total__sum'] or 0
         ultimo = registros.order_by('-fecha').first()
         proveedor_ultimo = ultimo.proveedor if ultimo else 'Sin registrar'
@@ -901,15 +909,14 @@ def inventario(request):
             ).first()
 
             if inventario_existente:
-                inventario_existente.stock_actual = datos.stock_actual
-                inventario_existente.stock_minimo = datos.stock_minimo
+                if datos.tipo == 'alimento':
+                    # El stock de alimento es automático: solo se edita el mínimo
+                    inventario_existente.stock_minimo = datos.stock_minimo
+                else:
+                    inventario_existente.stock_actual = datos.stock_actual
+                    inventario_existente.stock_minimo = datos.stock_minimo
                 inventario_existente.save()
                 inventario_guardado = inventario_existente
-            else:
-                datos.save()
-                inventario_guardado = datos
-
-            inventario_guardado.verificar_alerta()
 
             if inventario_guardado.stock_bajo:
                 messages.warning(
@@ -954,6 +961,14 @@ def agregar_bultos(request):
         if form.is_valid():
             tipo = form.cleaned_data['tipo']
             cantidad = form.cleaned_data['cantidad']
+
+            if tipo == 'alimento':
+                messages.info(
+                    request,
+                    'Los bultos de alimento se registran en el módulo Alimento '
+                    '(Registrar ingreso). El inventario se actualiza solo.'
+                )
+                return redirect('registrar_alimento')
 
             inventario_obj = Inventario.objects.filter(
                 tipo=tipo

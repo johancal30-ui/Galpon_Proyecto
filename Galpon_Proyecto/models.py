@@ -3,6 +3,10 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.contrib.auth.models import User
 from django.db.models import Q
+from decimal import Decimal
+from django.db.models import Sum
+from django.db.models.signals import post_save, post_delete
+from django.dispatch import receiver
 
 HUEVOS_POR_CUBETA = 30
 
@@ -139,6 +143,19 @@ def sobrantes_antes(tipo, fecha, registro_id=None):
 # REGISTRO DE CONSUMO DE ALIMENTO (JHON)
 class RegistroConsumo(models.Model):
     fecha = models.DateField(default=timezone.now)
+    tipo_alimento = models.CharField(
+        max_length=20,
+        choices=[
+            ('iniciador', 'Iniciador'),
+            ('engorde', 'Engorde'),
+            ('finalizador', 'Finalizador'),
+            ('medicado', 'Medicado'),
+        ],
+        null=True, blank=True,
+    )
+    poblacion_gallinas = models.PositiveIntegerField(default=1000)
+
+    fecha = models.DateField(default=timezone.now)
     poblacion_gallinas = models.PositiveIntegerField(default=1000)
     bultos_consumidos = models.DecimalField(max_digits=5, decimal_places=2)
     kilos_por_bulto = models.DecimalField(max_digits=5, decimal_places=2, default=40)
@@ -167,17 +184,20 @@ class RegistroConsumo(models.Model):
         return self.stock_disponible - self.bultos_consumidos
     
     def clean(self):
-        if (
-            self.bultos_consumidos is None
-          or self.bultos_consumidos <= 0
-    ):
-          raise ValidationError({
-            'bultos_consumidos':
-                'El número de bultos debe ser mayor a cero.'
-        })
-    def save(self, *args, **kwargs):
-        self.full_clean()
-        super().save(*args, **kwargs)
+        if self.bultos_consumidos is None or self.bultos_consumidos <= 0:
+            raise ValidationError({
+                'bultos_consumidos': 'El número de bultos debe ser mayor a cero.'
+            })
+
+        if self.tipo_alimento:
+            disponible = stock_alimento(self.tipo_alimento, excluir_id=self.pk)
+            if self.bultos_consumidos > disponible:
+                raise ValidationError({
+                    'bultos_consumidos':
+                        f'Solo quedan {disponible} bultos de '
+                        f'{self.get_tipo_alimento_display()}.'
+                })
+            self.stock_disponible = disponible
 
 #(JEFFRY)
 
@@ -287,7 +307,7 @@ class Inventario(models.Model):
     TIPOS_INSUMO = [('alimento', 'Alimento'), ('vacuna', 'Vacuna')]
     
     tipo = models.CharField(max_length=20, choices=TIPOS_INSUMO)
-    stock_actual = models.PositiveIntegerField(default=0)
+    stock_actual = models.DecimalField(max_digits=8, decimal_places=2, default=0)
     stock_minimo = models.PositiveIntegerField(default=0)
     actualizado_en = models.DateTimeField(auto_now=True)
 
@@ -431,3 +451,30 @@ class RegistroVacunacion(models.Model):
             from datetime import timedelta
             return self.fecha_aplicacion + timedelta(days=self.dias_para_refuerzo)
         return None
+
+def stock_alimento(tipo, excluir_id=None):
+    """Bultos disponibles de un tipo: ingresados - consumidos."""
+    ingresado = Alimento.objects.filter(tipo=tipo).aggregate(
+        t=Sum('cantidad_bultos'))['t'] or 0
+
+    consumos = RegistroConsumo.objects.filter(tipo_alimento=tipo)
+    if excluir_id:
+        consumos = consumos.exclude(pk=excluir_id)
+    consumido = consumos.aggregate(t=Sum('bultos_consumidos'))['t'] or Decimal('0')
+
+    return Decimal(ingresado) - consumido
+
+
+def sincronizar_inventario_alimento():
+    """Pone en Inventario(alimento) el stock real y revisa las alertas."""
+    total = sum(stock_alimento(codigo) for codigo, _ in Alimento.TIPOS)
+    inv, _ = Inventario.objects.get_or_create(tipo='alimento')
+    inv.stock_actual = max(total, Decimal('0'))
+    inv.save()
+    inv.verificar_alerta()
+
+
+@receiver([post_save, post_delete], sender=Alimento)
+@receiver([post_save, post_delete], sender=RegistroConsumo)
+def actualizar_inventario(sender, **kwargs):
+    sincronizar_inventario_alimento()
