@@ -202,10 +202,10 @@
         .encabezado h1 { margin: 0 0 8px; }
         .encabezado p { margin: 0; }
         .kpis { display: flex; gap: 16px; flex-wrap: wrap; margin: 24px 0; }
-        .kpi { flex: 1 1 200px; padding: 16px 20px; background: #FFFAF2; border: 2px solid var(--borde); border-left: 6px solid var(--naranja-fuerte); border-radius: var(--radio); }
+        .kpi { flex: 1 1 170px; padding: 16px 20px; background: #FFFAF2; border: 2px solid var(--borde); border-left: 6px solid var(--naranja-fuerte); border-radius: var(--radio); }
         .kpi.ingresos { border-left-color: var(--sol); }
         .kpi p { margin: 0; font-size: .85rem; color: var(--suave); }
-        .kpi .valor { margin-top: 4px; font-size: 1.7rem; font-weight: 800; color: var(--tinta); font-family: Rockwell, "Roboto Slab", Georgia, serif; }
+        .kpi .valor { margin-top: 4px; font-size: 1.5rem; font-weight: 800; color: var(--tinta); font-family: Rockwell, "Roboto Slab", Georgia, serif; }
         .messages { list-style: none; padding: 0; margin: 16px 0; }
         .messages li { padding: 12px 16px; border-radius: 10px; margin-bottom: 8px; font-weight: 600; font-size: .92rem; border-left: 5px solid; }
         .messages .success { background: var(--exito-claro); color: #6B4A00; border-color: var(--naranja-fuerte); }
@@ -213,6 +213,15 @@
         .messages .warning { background: #FFE9B8; color: #6B4A00; border-color: var(--sol); }
         .error-campo { background: var(--cresta-claro); color: #7A1F14; padding: 10px 14px; border-radius: 10px; margin-bottom: 15px; font-size: .9rem; font-weight: 600; border-left: 5px solid var(--cresta); }
 
+
+        /* ---------- Pagó ahora y cuadros de cobro ---------- */
+        .kpi.cobrado { border-left-color: #2E7D32; }
+        .kpi.por-cobrar { border-left-color: var(--cresta); }
+        .kpi.por-cobrar .valor { color: var(--cresta); }
+        .pago-fila { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+        .pago-fila input { flex: 1 1 220px; width: auto; }
+        .pago-fila .btn { margin-top: 7px; padding: 11px 18px; white-space: nowrap; }
+        .ayuda { margin: 8px 0 0; font-size: .85rem; font-weight: 600; color: var(--suave); }
     </style>
 {% include "includes/accessibility.html" %}
 </head>
@@ -246,8 +255,16 @@
                 </ul>
             </div>
             <div class="kpi ingresos">
-                <p>Ingresos de hoy</p>
+                <p>Ventas de hoy</p>
                 <p class="valor">${{ ingresos_hoy }}</p>
+            </div>
+            <div class="kpi cobrado">
+                <p>Cobrado hoy</p>
+                <p class="valor">{{ cobrado_hoy }}</p>
+            </div>
+            <div class="kpi {% if hay_por_cobrar %}por-cobrar{% endif %}">
+                <p>Por cobrar</p>
+                <p class="valor">{{ por_cobrar }}</p>
             </div>
         </div>
 
@@ -266,6 +283,23 @@
                 </div>
             {% endfor %}
 
+            {% include 'cliente_combo.html' with cliente_inicial_id='' %}
+            <div class="form-row">
+                <label for="{{ form.cantidad_cubetas.id_for_label }}">Cantidad de cubetas:</label>
+                {{ form.cantidad_cubetas }}
+            </div>
+            <div class="form-row">
+                <label for="{{ form.precio_unitario.id_for_label }}">Precio por cubeta:</label>
+                {{ form.precio_unitario }}
+            </div>
+            <div class="form-row">
+                <label for="pago_ahora">Pagó ahora (opcional):</label>
+                <div class="pago-fila">
+                    <input type="text" inputmode="numeric" id="pago_ahora" name="pago_ahora" value="{{ request.POST.pago_ahora }}" placeholder="Ej: 50000. Déjalo vacío si se lo fían todo">
+                    <button type="button" class="btn btn-gris" id="btn_pago_todo">Pagó todo</button>
+                </div>
+                <p class="ayuda" id="pago_resumen"></p>
+            </div>
             <button class="btn" type="submit">Registrar venta</button>
         </form>
 
@@ -321,5 +355,49 @@
         {% include 'paginacion.html' with pagina=ventas rango=rango_paginas ancla='ventas-registradas' %}
     </div>
 
+
+<script>
+// "Pagó ahora": botón "Pagó todo" y resumen de lo que queda debiendo
+(function () {
+    const cantidad = document.getElementById('id_cantidad_cubetas');
+    const precio = document.getElementById('id_precio_unitario');
+    const pago = document.getElementById('pago_ahora');
+    const boton = document.getElementById('btn_pago_todo');
+    const resumen = document.getElementById('pago_resumen');
+
+    // Muestra un número como pesos: 144000 -> $144.000
+    function dinero(n) {
+        return '$' + Math.round(n).toLocaleString('es-CO');
+    }
+
+    function totalVenta() {
+        return (parseFloat(cantidad.value) || 0) * (parseFloat(precio.value) || 0);
+    }
+
+    function actualizar() {
+        const total = totalVenta();
+        if (!total) { resumen.textContent = ''; return; }
+        // Igual que en el servidor: el punto separa miles y la coma los decimales
+        const pagado = parseFloat(pago.value.replace(/\./g, '').replace(',', '.')) || 0;
+        resumen.textContent = 'Total de la venta: ' + dinero(total) +
+            ' · Queda debiendo de esta venta: ' + dinero(Math.max(total - pagado, 0));
+    }
+
+    boton.addEventListener('click', function () {
+        const total = totalVenta();
+        if (!total) {
+            resumen.textContent = 'Escribe primero la cantidad de cubetas y el precio.';
+            return;
+        }
+        pago.value = Math.round(total);
+        actualizar();
+    });
+
+    [cantidad, precio, pago].forEach(function (campo) {
+        campo.addEventListener('input', actualizar);
+    });
+    actualizar();
+})();
+</script>
 </body>
 </html>

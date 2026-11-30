@@ -121,8 +121,14 @@ class RegistroMortalidadForm(FormularioConLote):
             'cantidad': 'Número entero, mayor a cero, y no mayor al total de aves vivas del lote.',
         }
 
-    def clean_cantidad(self):
-        cantidad = self.cleaned_data.get('cantidad')
+    # ✅ CRITERIO 3
+    def clean_cliente(self):
+        cliente = self.cleaned_data.get('cliente')
+        if not cliente or not cliente.strip():
+            raise forms.ValidationError('El nombre del cliente es obligatorio.')
+        return cliente.strip()
+
+        # ✅ CRITERIO 4
         lote = self.cleaned_data.get('lote')
 
         if cantidad is None or cantidad <= 0:
@@ -206,8 +212,10 @@ class VentaForm(FechaRegistroForm):
 
     def clean_cliente(self):
         cliente = self.cleaned_data.get('cliente')
-        if not cliente or not cliente:
+
+        if not cliente:
             raise forms.ValidationError('El nombre del cliente es obligatorio.')
+
         return cliente
 
     def clean_cantidad_cubetas(self):

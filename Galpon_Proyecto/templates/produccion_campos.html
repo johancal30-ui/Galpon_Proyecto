@@ -1,0 +1,48 @@
+{# Campos del formulario de producción (se usa al crear y al editar) #}
+<label for="fecha">Fecha:</label>
+<input type="date" id="fecha" name="fecha" value="{{ fecha_valor }}" max="{{ hoy|date:'Y-m-d' }}">
+
+<span class="subtitulo">Huevos recogidos por tipo</span>
+<div class="tipos-grid">
+    {% for c in campos %}
+    <div class="tipo-card">
+        <label for="huevos_{{ c.tipo.id }}">Cubeta {{ c.tipo.nombre }}</label>
+        <input type="text" inputmode="numeric" id="huevos_{{ c.tipo.id }}" name="huevos_{{ c.tipo.id }}"
+               value="{{ c.valor }}" placeholder="0" data-id="{{ c.tipo.id }}" data-previos="{{ c.previos }}" class="campo-huevos">
+        <p class="calc" id="calc_{{ c.tipo.id }}"></p>
+    </div>
+    {% endfor %}
+</div>
+
+<label for="cantidad_huevos_rotos">Huevos rotos (solo se cuentan):</label>
+<input type="text" inputmode="numeric" id="cantidad_huevos_rotos" name="cantidad_huevos_rotos" value="{{ rotos_valor }}" placeholder="0">
+
+<script>
+// Muestra cuántas cubetas se arman con lo que se escribe (30 huevos = 1 cubeta)
+// y cuántos huevos sobran. Los que sobraron de antes se suman solos.
+(function () {
+    function actualizar(campo) {
+        const destino = document.getElementById('calc_' + campo.dataset.id);
+        const previos = parseInt(campo.dataset.previos, 10) || 0;
+        const nuevos = parseInt(campo.value.replace(/\D/g, ''), 10) || 0;
+        campo.closest('.tipo-card').classList.toggle('con-datos', nuevos > 0);
+
+        if (!nuevos) {
+            destino.textContent = previos ? 'Sobraron ' + previos + ' de antes' : '';
+            return;
+        }
+        const total = nuevos + previos;
+        const cubetas = Math.floor(total / 30);
+        const sobran = total % 30;
+        let texto = '= ' + cubetas + (cubetas === 1 ? ' cubeta' : ' cubetas');
+        if (sobran) { texto += ' · sobran ' + sobran; }
+        if (previos) { texto += ' (con ' + previos + ' de antes)'; }
+        destino.textContent = texto;
+    }
+
+    document.querySelectorAll('.campo-huevos').forEach(function (campo) {
+        campo.addEventListener('input', function () { actualizar(campo); });
+        actualizar(campo);
+    });
+})();
+</script>

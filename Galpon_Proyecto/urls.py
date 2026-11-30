@@ -9,6 +9,7 @@ urlpatterns = [
     path('produccion/', views.registrar_produccion, name='registrar_produccion'),
     path('produccion/editar/<int:pk>/', views.editar_produccion, name='editar_produccion'),
     path('produccion/eliminar/<int:pk>/', views.eliminar_produccion, name='eliminar_produccion'),
+    path('precios/', views.precios_cubeta, name='precios_cubeta'),
 
     # descargar reporte (JOHAN)
     path('reporte-excel/', views.descargar_reporte_excel, name='descargar_reporte_excel'),
@@ -16,6 +17,8 @@ urlpatterns = [
     # JOHAN CLIENTESS
     path('clientes/', views.registrar_cliente, name='registrar_cliente'),
     path('clientes/rapido/', views.crear_cliente_rapido, name='crear_cliente_rapido'),
+    path('clientes/<int:pk>/', views.detalle_cliente, name='detalle_cliente'),
+    path('abonos/eliminar/<int:pk>/', views.eliminar_abono, name='eliminar_abono'),
     
     # Mortalidad (Jeffry)
     path('mortalidad/', views.mortalidad_lista, name='mortalidad_lista'),

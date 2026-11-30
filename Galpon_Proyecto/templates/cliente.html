@@ -33,7 +33,7 @@
             background-attachment: scroll;
         }
         .container {
-            max-width: 900px;
+            max-width: 1000px;
             margin: auto;
             background: var(--tarjeta);
             border: 2px solid var(--borde);
@@ -213,17 +213,24 @@
         .messages .warning { background: #FFE9B8; color: #6B4A00; border-color: var(--sol); }
         .error-campo { background: var(--cresta-claro); color: #7A1F14; padding: 10px 14px; border-radius: 10px; margin-bottom: 15px; font-size: .9rem; font-weight: 600; border-left: 5px solid var(--cresta); }
 
+
+        /* ---------- Clientes: buscador y deuda ---------- */
+        .buscador { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 14px 16px; margin: 14px 0 0; }
+        .buscador input { flex: 1 1 240px; margin-top: 0; }
+        .buscador > button, .buscador > .btn { width: auto; margin-top: 0; padding: 11px 20px; }
+        .deuda-si { color: var(--cresta); font-weight: 800; }
+        .deuda-no { color: var(--suave); font-weight: 600; }
+        .deuda-favor { color: #2E7D32; font-weight: 700; }
+        .enlace-cliente { color: var(--tinta); font-weight: 700; text-decoration: none; border-bottom: 2px solid var(--borde); }
+        .enlace-cliente:hover { color: var(--naranja-fuerte); border-bottom-color: var(--naranja-fuerte); }
+        .pista { margin: 8px 0 0; font-size: .85rem; }
     </style>
 {% include "includes/accessibility.html" %}
 </head>
 <body>
     <div class="container">
-        {% if request.GET.next_venta %}
-            <a href="{% url 'editar_venta' request.GET.next_venta %}" class="volver">← Volver a la venta</a>
-        {% else %}
-            <a href="{% url 'registrar_venta' %}" class="volver">← Volver a ventas</a>
-        {% endif %}
-
+        <a class="volver" href="{% url 'accounts:home' %}">← Volver al inicio</a>
+        
         <div class="encabezado">
             <h1>👥 Clientes</h1>
             <p>Los clientes que registres aquí aparecen en la lista al hacer una venta</p>
@@ -254,25 +261,60 @@
             <button class="btn" type="submit">Guardar cliente</button>
         </form>
 
-        <h3>Clientes registrados</h3>
+        <h3 id="clientes-registrados">Clientes registrados</h3>
+
+        <form method="get" class="buscador">
+            <input type="text" name="q" value="{{ busqueda }}" placeholder="Buscar por nombre o teléfono...">
+            <button class="btn" type="submit">Buscar</button>
+            {% if busqueda %}
+                <a class="btn btn-gris" href="{% url 'registrar_cliente' %}#clientes-registrados">Limpiar</a>
+            {% endif %}
+        </form>
+
+        <p class="pista">Haz clic en el nombre de un cliente para ver su historial y registrar abonos.</p>
+
         <div class="tabla-wrapper">
             <table>
                 <thead>
-                    <tr><th>Nombre</th><th>Teléfono</th><th>Registrado</th></tr>
+                    <tr>
+                        <th>Nombre</th>
+                        <th>Teléfono</th>
+                        <th>Cubetas compradas</th>
+                        <th>Total comprado</th>
+                        <th>Pagado</th>
+                        <th>Debe</th>
+                    </tr>
                 </thead>
                 <tbody>
                     {% for c in clientes %}
                     <tr>
-                        <td>{{ c.nombre }}</td>
+                        <td><a class="enlace-cliente" href="{% url 'detalle_cliente' c.id %}">{{ c.nombre }}</a></td>
                         <td>{{ c.telefono|default:"—" }}</td>
-                        <td>{{ c.creado_en|date:"d/m/Y" }}</td>
+                        <td>{{ c.cubetas }}</td>
+                        <td>{{ c.comprado_form }}</td>
+                        <td>{{ c.pagado_form }}</td>
+                        <td>
+                            {% if c.debe %}
+                                <span class="deuda-si">{{ c.deuda_form }}</span>
+                            {% elif c.a_favor %}
+                                <span class="deuda-favor">{{ c.deuda_form }} a favor</span>
+                            {% else %}
+                                <span class="deuda-no">Al día</span>
+                            {% endif %}
+                        </td>
                     </tr>
                     {% empty %}
-                    <tr><td colspan="3" class="vacio">Aún no hay clientes registrados.</td></tr>
+                    <tr>
+                        <td colspan="6" class="vacio">
+                            {% if busqueda %}No se encontraron clientes con «{{ busqueda }}».{% else %}Aún no hay clientes registrados.{% endif %}
+                        </td>
+                    </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
+
+        {% include 'paginacion.html' with pagina=clientes rango=rango_paginas ancla='clientes-registrados' %}
     </div>
 </body>
 </html>
