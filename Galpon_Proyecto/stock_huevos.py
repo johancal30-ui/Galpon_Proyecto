@@ -1,9 +1,10 @@
 from decimal import Decimal, InvalidOperation
+
 from django.db.models import BigIntegerField, F, Sum, Value
 from django.db.models.functions import Cast, Greatest
 
 from .models import (
-    CAMPOS_CLASIFICACION, HUEVOS_POR_CUBETA, ControlStockHuevos,
+    CAMPOS_CLASIFICACION, HUEVOS_POR_CUBETA, Abono, ControlStockHuevos,
     RegistroProduccion, Venta,
 )
 
