@@ -339,7 +339,7 @@
                         <h4>⚠️ {{ item.tipo }}</h4>
                         <p><strong>Bultos:</strong> {{ item.total_bultos }}</p>
                         <p><strong>Proveedor:</strong> {{ item.proveedor|default:"Sin registrar" }}</p>
-                        <p><strong>Costo total:</strong> ${{ item.costo_total_form }} COP</p>
+                        <p><strong>Costo total:</strong> {{ item.costo_total_form }} COP</p>
                         <p class="alerta">¡Stock bajo! Reabastecer pronto.</p>
                     </div>
                 {% else %}
@@ -347,7 +347,7 @@
                         <h4>{{ item.tipo }}</h4>
                         <p><strong>Bultos:</strong> {{ item.total_bultos }}</p>
                         <p><strong>Proveedor:</strong> {{ item.proveedor|default:"Sin registrar" }}</p>
-                        <p><strong>Costo total:</strong> ${{ item.costo_total_form }} COP</p>
+                        <p><strong>Costo total:</strong> {{ item.costo_total_form }} COP</p>
                     </div>
                 {% endif %}
             {% empty %}
@@ -375,7 +375,7 @@
                 <div class="total-box">
                     <p>
                         <strong>Total invertido:</strong>
-                        <span class="monto">${{ total_invertido }} COP</span>
+                        <span class="monto">{{ total_invertido }} COP</span>
                     </p>
                     {% if fecha_desde and fecha_hasta %}
                         <p class="rango">Período: {{ fecha_desde }} al {{ fecha_hasta }}</p>

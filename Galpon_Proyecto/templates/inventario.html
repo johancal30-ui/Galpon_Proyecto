@@ -302,6 +302,74 @@
 
     </div>
 
+        <!-- GALLINAS POR ETAPA -->
+    <h3 class="tabla-titulo">🐔 Gallinas por etapa</h3>
+
+    <div class="indicadores">
+        {% for p in poblacion_por_etapa %}
+            <div class="indicador">
+                {{ p.nombre }}
+                <h2>{{ p.cantidad }}</h2>
+            </div>
+        {% endfor %}
+        <div class="indicador">
+            Total
+            <h2>{{ total_gallinas }}</h2>
+        </div>
+    </div>
+
+    <div class="secciones">
+        <div class="bloque">
+            <h3>➕ Registrar gallinas en una etapa</h3>
+            <form method="POST" action="{% url 'registrar_gallinas_etapa' %}">
+                {% csrf_token %}
+                <label>Nombre del grupo:</label>
+                <input type="text" name="nombre" placeholder="Ej: Lote A" required>
+
+                <label>Etapa:</label>
+                <select name="etapa" required>
+                    {% for codigo, nombre in etapas %}
+                        <option value="{{ codigo }}">{{ nombre }}</option>
+                    {% endfor %}
+                </select>
+
+                <label>Cantidad de gallinas:</label>
+                <input type="number" name="cantidad" min="1" required>
+
+                <button type="submit">💾 Registrar</button>
+            </form>
+        </div>
+
+        <div class="bloque">
+            <h3>🔄 Mover grupo de etapa</h3>
+            <form method="POST" action="{% url 'mover_lote_etapa' %}">
+                {% csrf_token %}
+                <label>Grupo:</label>
+                <select name="lote" required>
+                    {% for l in lotes %}
+                        <option value="{{ l.pk }}">
+                            {{ l.nombre }} — {{ l.aves_vivas }} aves
+                            ({{ l.get_etapa_display|default:"sin etapa" }})
+                        </option>
+                    {% endfor %}
+                </select>
+
+                <label>Nueva etapa:</label>
+                <select name="etapa" required>
+                    <option value="">— Elige la etapa —</option>
+                    {% for codigo, nombre in etapas %}
+                        <option value="{{ codigo }}">{{ nombre }}</option>
+                    {% endfor %}
+                </select>
+
+                <label>Cantidad a mover (opcional):</label>
+                <input type="number" name="cantidad" min="1" placeholder="Vacío = todo el grupo">
+
+                <button type="submit">🔄 Mover</button>
+            </form>
+        </div>
+    </div>
+
     <!-- CONFIGURACIÓN Y ALERTAS -->
     <div class="secciones">
 

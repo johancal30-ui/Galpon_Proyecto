@@ -78,15 +78,16 @@ class RegistroProduccionForm(FechaRegistroForm):
 class RegistroConsumoForm(forms.ModelForm):
     class Meta:
         model = RegistroConsumo
-        fields = ['tipo_alimento', 'poblacion_gallinas', 'bultos_consumidos']
+        fields = ['tipo_alimento', 'bultos_consumidos']
         widgets = {
             'tipo_alimento': forms.Select(attrs={'class': 'form-control'}),
-            'poblacion_gallinas': forms.NumberInput(attrs={'class': 'form-control'}),
-            'bultos_consumidos': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
+            'bultos_consumidos': forms.NumberInput(attrs={
+                'class': 'form-control',
+                'step': '0.01'
+            }),
         }
         labels = {
             'tipo_alimento': 'Tipo de alimento',
-            'poblacion_gallinas': 'Población de gallinas',
             'bultos_consumidos': 'Bultos de alimento gastados hoy',
         }
 

@@ -52,4 +52,8 @@ urlpatterns = [
 
         # Reportes (Jeffry)
     path('reportes/rentabilidad/', views.reporte_rentabilidad, name='reporte_rentabilidad'),
+        
+        #etapas de gallinas
+    path('inventario/gallinas/registrar/', views.registrar_gallinas_etapa, name='registrar_gallinas_etapa'),
+    path('inventario/gallinas/mover/', views.mover_lote_etapa, name='mover_lote_etapa'),
 ]

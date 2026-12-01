@@ -459,11 +459,27 @@
 
 <div class="campo-alimento">
     <div class="campo-icono">🐔</div>
-    <label for="{{ form.poblacion_gallinas.id_for_label }}">
-        Población de gallinas
-    </label>
-    {{ form.poblacion_gallinas }}
+    <label for="poblacion-visible">Población de gallinas (según la etapa)</label>
+    <input type="text" id="poblacion-visible" value="Elige un tipo de alimento" readonly>
+    <div class="ayuda">Se calcula automáticamente con las gallinas vivas de la etapa elegida.</div>
 </div>
+
+{{ poblaciones|json_script:"poblaciones-data" }}
+<script>
+    const poblaciones = JSON.parse(document.getElementById('poblaciones-data').textContent);
+    const selectTipo = document.getElementById('{{ form.tipo_alimento.id_for_label }}');
+    const poblacionVisible = document.getElementById('poblacion-visible');
+
+    function actualizarPoblacion() {
+        const tipo = selectTipo.value;
+        poblacionVisible.value = tipo
+            ? poblaciones[tipo] + ' gallinas'
+            : 'Elige un tipo de alimento';
+    }
+
+    selectTipo.addEventListener('change', actualizarPoblacion);
+    actualizarPoblacion();
+</script>
 
                 <button type="submit" class="btn-confirmar">
                     ✅ Confirmar Registro

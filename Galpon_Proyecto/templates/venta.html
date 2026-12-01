@@ -269,39 +269,51 @@
         </div>
 
         <h3>Nueva venta</h3>
-        <form method="post">
-            {% csrf_token %}
+    <form method="post">
+        {% csrf_token %}
 
-            {% if form.non_field_errors %}
-                <div class="error-campo">{{ form.non_field_errors }}</div>
-            {% endif %}
-            {% for campo in form %}
-                <div class="form-row">
-                    {{ campo.label_tag }}
-                    {{ campo }}
-                    {% if campo.errors %}<div class="error-campo">{{ campo.errors }}</div>{% endif %}
-                </div>
-            {% endfor %}
+        {% if form.non_field_errors %}
+            <div class="error-campo">{{ form.non_field_errors }}</div>
+        {% endif %}
 
-            {% include 'cliente_combo.html' with cliente_inicial_id='' %}
-            <div class="form-row">
-                <label for="{{ form.cantidad_cubetas.id_for_label }}">Cantidad de cubetas:</label>
-                {{ form.cantidad_cubetas }}
+        <div class="form-row">
+            {{ form.fecha.label_tag }}
+            {{ form.fecha }}
+            {% if form.fecha.errors %}<div class="error-campo">{{ form.fecha.errors }}</div>{% endif %}
+        </div>
+
+        {% include 'cliente_combo.html' with cliente_inicial_id='' %}
+        {% if form.cliente.errors %}<div class="error-campo">{{ form.cliente.errors }}</div>{% endif %}
+
+        <div class="form-row">
+            {{ form.clasificacion.label_tag }}
+            {{ form.clasificacion }}
+            {% if form.clasificacion.errors %}<div class="error-campo">{{ form.clasificacion.errors }}</div>{% endif %}
+        </div>
+
+        <div class="form-row">
+            <label for="{{ form.cantidad_cubetas.id_for_label }}">Cantidad de cubetas:</label>
+            {{ form.cantidad_cubetas }}
+            {% if form.cantidad_cubetas.errors %}<div class="error-campo">{{ form.cantidad_cubetas.errors }}</div>{% endif %}
+        </div>
+
+        <div class="form-row">
+            <label for="{{ form.precio_unitario.id_for_label }}">Precio por cubeta:</label>
+            {{ form.precio_unitario }}
+            {% if form.precio_unitario.errors %}<div class="error-campo">{{ form.precio_unitario.errors }}</div>{% endif %}
+        </div>
+
+        <div class="form-row">
+            <label for="pago_ahora">Pagó ahora (opcional):</label>
+            <div class="pago-fila">
+                <input type="text" inputmode="numeric" id="pago_ahora" name="pago_ahora" value="{{ request.POST.pago_ahora }}" placeholder="Ej: 50000. Déjalo vacío si se lo fían todo">
+                <button type="button" class="btn btn-gris" id="btn_pago_todo">Pagó todo</button>
             </div>
-            <div class="form-row">
-                <label for="{{ form.precio_unitario.id_for_label }}">Precio por cubeta:</label>
-                {{ form.precio_unitario }}
-            </div>
-            <div class="form-row">
-                <label for="pago_ahora">Pagó ahora (opcional):</label>
-                <div class="pago-fila">
-                    <input type="text" inputmode="numeric" id="pago_ahora" name="pago_ahora" value="{{ request.POST.pago_ahora }}" placeholder="Ej: 50000. Déjalo vacío si se lo fían todo">
-                    <button type="button" class="btn btn-gris" id="btn_pago_todo">Pagó todo</button>
-                </div>
-                <p class="ayuda" id="pago_resumen"></p>
-            </div>
-            <button class="btn" type="submit">Registrar venta</button>
-        </form>
+            <p class="ayuda" id="pago_resumen"></p>
+        </div>
+
+        <button class="btn" type="submit">Registrar venta</button>
+    </form>
 
         <h3>Ventas registradas</h3>
         <form method="get">

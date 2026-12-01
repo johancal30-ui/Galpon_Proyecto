@@ -11,7 +11,7 @@ from .models import ProduccionTipo, NOMBRE_SIN_CLASIFICAR, recalcular_tipos, act
 from django.utils import timezone
 from datetime import date
 from datetime import datetime
-from .models import (RegistroProduccion, RegistroConsumo, RegistroMortalidad,Venta, Alimento, Inventario, AlertaStock, GastoOperativo, stock_alimento)
+from .models import (RegistroProduccion, RegistroConsumo, RegistroMortalidad,Venta, Alimento, Inventario, AlertaStock, GastoOperativo, stock_alimento, Lote, poblacion_etapa)
 from .forms import (RegistroConsumoForm, RegistroMortalidadForm,VentaForm, AlimentoForm, InventarioForm,AgregarBultosForm, GastoOperativoForm)
 from django.db import transaction#creado por johan para descargar reporte excel:
 from datetime import date
@@ -30,7 +30,7 @@ from datetime import datetime
 from django.db.models import Sum
 from .forms import RegistroProduccionForm
 from .models import HUEVOS_POR_CUBETA
-from .stock_huevos import bloquear_stock_huevos, clasificacion_sin_stock, stock_huevos
+from .stock_huevos import bloquear_stock_huevos, clasificacion_sin_stock, stock_huevos,guardar_venta, leer_pago
 from django.core.paginator import Paginator
 
 # PRODUCCIÓN (JOHAN)
@@ -302,11 +302,14 @@ def registrar_consumo(request):
         for codigo, nombre in Alimento.TIPOS
     ]
 
+    poblaciones = {codigo: poblacion_etapa(codigo) for codigo, _ in Alimento.TIPOS}
+
     return render(request, 'consumo_form.html', {
         'form': form,
         'registros': registros,
         'inventario': inventario,
         'stock_por_tipo': stock_por_tipo,
+        'poblaciones': poblaciones,
     })
 
 
@@ -379,7 +382,6 @@ def mortalidad_editar(request, pk):
 
 # VENTAS (ANDRÉS)
 
-
 @login_required
 def registrar_venta(request):
     hoy = timezone.localdate()
@@ -390,160 +392,24 @@ def registrar_venta(request):
         with transaction.atomic():
             bloquear_stock_huevos()
             form = VentaForm(request.POST)
+            pago_texto = request.POST.get('pago_ahora', '').strip()
 
-            if guardar_venta(form, request.user):
-                messages.success(
-                    request,
-                    f'Venta registrada. Total: {formato_cop(form.instance.total)}'
-                )
-                return redirect('registrar_venta')
+            if guardar_venta(form, request.user, pago_texto):
+                venta = form.instance
+                cliente = venta.cliente
+                mensaje = f'Venta registrada. Total: {formato_cop(venta.total)}.'
 
-        cliente_id = request.POST.get('cliente', '').strip()
-        cliente_obj = Cliente.objects.filter(
-            pk=cliente_id
-        ).first() if cliente_id.isdigit() else None
-
-        cantidad = request.POST.get('cantidad_cubetas', '')
-        precio = request.POST.get('precio_unitario', '')
-        fecha_texto = request.POST.get('fecha', '').strip()
-        pago_texto = request.POST.get('pago_ahora', '').strip()
-
-        pago = Decimal('0')
-        cantidad_int = None
-        precio_float = None
-        fecha_venta = None
-
-        # Validar cliente
-        if cliente_obj is None:
-            error_manual = "Debes seleccionar un cliente de la lista."
-
-        # Validar cantidad
-        elif not cantidad:
-            error_manual = "La cantidad de cubetas es obligatoria."
-        else:
-            try:
-                cantidad_int = int(cantidad)
-
-                if cantidad_int <= 0:
-                    error_manual = "La cantidad debe ser mayor a cero."
-
-            except (ValueError, TypeError):
-                error_manual = "La cantidad debe ser un número entero."
-
-        # Validar precio
-        if error_manual is None:
-            if not precio:
-                error_manual = "El precio por cubeta es obligatorio."
-            else:
-                try:
-                    precio_limpio = str(precio).replace(".", "").replace(",", ".")
-                    precio_float = float(precio_limpio)
-
-                    if precio_float <= 0:
-                        error_manual = "El precio debe ser mayor a cero."
-
-                except (ValueError, TypeError):
-                    error_manual = "El precio debe ser un número válido."
-
-        # Validar fecha
-        if error_manual is None:
-            if not fecha_texto:
-                error_manual = "La fecha de la venta es obligatoria."
-            else:
-                try:
-                    fecha_venta = datetime.strptime(
-                        fecha_texto, '%Y-%m-%d'
-                    ).date()
-
-                    if fecha_venta > timezone.localdate():
-                        error_manual = "La fecha de la venta no puede ser futura."
-
-                except ValueError:
-                    error_manual = "La fecha de la venta no es válida."
-
-        # Validar pago inmediato
-        if error_manual is None and pago_texto:
-            try:
-                pago = Decimal(
-                    pago_texto.replace(".", "").replace(",", ".")
-                ).quantize(Decimal('0.01'))
-
-                total_venta = (
-                    Decimal(cantidad_int) * Decimal(str(precio_float))
-                ).quantize(Decimal('0.01'))
-
-                if pago < 0:
-                    error_manual = "Lo que pagó no puede ser negativo."
-
-                elif pago > total_venta:
-                    error_manual = (
-                        f"Lo que pagó ({formato_cop(pago)}) no puede ser mayor "
-                        f"al total de la venta ({formato_cop(total_venta)})."
-                    )
-
-            except InvalidOperation:
-                error_manual = "Lo que pagó debe ser un número válido."
-
-        # Verificar stock disponible
-        if error_manual is None:
-            total_producido = RegistroProduccion.objects.aggregate(
-                total=Sum('cantidad_cubetas')
-            )['total'] or 0
-
-            total_vendido = Venta.objects.aggregate(
-                total=Sum('cantidad_cubetas')
-            )['total'] or 0
-
-            stock_disponible = total_producido - total_vendido
-
-            if cantidad_int > stock_disponible:
-                error_manual = (
-                    f"Stock insuficiente. Solo hay "
-                    f"{stock_disponible} cubetas disponibles."
-                )
-
-        # Guardar venta y abono
-        if error_manual is None:
-            with transaction.atomic():
-                venta = Venta(
-                    cliente=cliente_obj,
-                    cantidad_cubetas=cantidad_int,
-                    precio_unitario=precio_float,
-                    cantidad_huevos=cantidad_int * HUEVOS_POR_CUBETA,
-                    total=cantidad_int * precio_float,
-                    fecha=fecha_venta,
-                    registrado_por=request.user,
-                )
-
-                venta.save()
-
+                pago = leer_pago(pago_texto)
                 if pago > 0:
-                    Abono.objects.create(
-                        cliente=cliente_obj,
-                        fecha=fecha_venta,
-                        monto=pago,
-                        nota=f'Pago al momento de la venta del {fecha_venta:%d/%m/%Y}',
-                        registrado_por=request.user,
-                    )
+                    mensaje += f' Pagó {formato_cop(pago)}.'
 
-            mensaje = (
-                f'Venta registrada. Total: {formato_cop(venta.total)}.'
-            )
+                if cliente.deuda > 0:
+                    mensaje += f' {cliente.nombre} debe ahora {formato_cop(cliente.deuda)}.'
+                else:
+                    mensaje += f' {cliente.nombre} está al día.'
 
-            if pago > 0:
-                mensaje += f' Pagó {formato_cop(pago)}.'
-
-            deuda = cliente_obj.deuda
-
-            if deuda > 0:
-                mensaje += (
-                    f' {cliente_obj.nombre} debe ahora {formato_cop(deuda)}.'
-                )
-            else:
-                mensaje += f' {cliente_obj.nombre} está al día.'
-
-            messages.success(request, mensaje)
-            return redirect('registrar_venta')
+                messages.success(request, mensaje)
+                return redirect('registrar_venta')
 
     # Calcular stock disponible
     total_producido = RegistroProduccion.objects.aggregate(
@@ -941,6 +807,13 @@ def inventario(request):
     inventarios = Inventario.objects.all()
     alertas = AlertaStock.objects.filter(activa=True)
 
+    poblacion_por_etapa = [
+        {'codigo': c, 'nombre': n, 'cantidad': poblacion_etapa(c)}
+        for c, n in Lote.ETAPAS
+    ]
+    total_gallinas = sum(p['cantidad'] for p in poblacion_por_etapa)
+    lotes = Lote.objects.all().order_by('nombre')
+
     return render(
         request,
         'inventario.html',
@@ -948,6 +821,10 @@ def inventario(request):
             'form': form,
             'inventarios': inventarios,
             'alertas': alertas,
+            'poblacion_por_etapa': poblacion_por_etapa,
+            'total_gallinas': total_gallinas,
+            'lotes': lotes,
+            'etapas': Lote.ETAPAS,
         }
     )
 
@@ -1598,3 +1475,77 @@ def eliminar_abono(request, pk):
         'abono': abono,
         'deuda_despues': deuda_despues,
     })
+
+@login_required
+def registrar_gallinas_etapa(request):
+    if request.method == 'POST':
+        nombre = request.POST.get('nombre', '').strip()
+        etapa = request.POST.get('etapa', '')
+        cantidad = request.POST.get('cantidad', '').strip()
+
+        if not nombre:
+            messages.error(request, 'Escribe un nombre para el grupo de gallinas.')
+        elif etapa not in [c for c, _ in Lote.ETAPAS]:
+            messages.error(request, 'Selecciona una etapa válida.')
+        elif not cantidad.isdigit() or int(cantidad) <= 0:
+            messages.error(request, 'La cantidad debe ser un número mayor a cero.')
+        else:
+            Lote.objects.create(
+                nombre=nombre, etapa=etapa,
+                cantidad_inicial=int(cantidad),
+                fecha_ingreso=timezone.localdate(),
+            )
+            messages.success(request, f'Se registraron {cantidad} gallinas en etapa {etapa}.')
+    return redirect('inventario')
+
+
+@login_required
+def mover_lote_etapa(request):
+    if request.method != 'POST':
+        return redirect('inventario')
+
+    lote = Lote.objects.filter(pk=request.POST.get('lote')).first()
+    etapa = request.POST.get('etapa', '')
+    cantidad = request.POST.get('cantidad', '').strip()
+
+    if lote is None:
+        messages.error(request, 'Selecciona un grupo de gallinas.')
+        return redirect('inventario')
+
+    if etapa not in [c for c, _ in Lote.ETAPAS]:
+        messages.error(request, 'Selecciona una etapa válida.')
+        return redirect('inventario')
+
+    if etapa == lote.etapa:
+        messages.error(request, 'Ese grupo ya está en esa etapa.')
+        return redirect('inventario')
+
+    vivas = lote.aves_vivas
+    if not cantidad:
+        mover = vivas
+    elif cantidad.isdigit() and 0 < int(cantidad) <= vivas:
+        mover = int(cantidad)
+    else:
+        messages.error(request, f'La cantidad debe estar entre 1 y {vivas}.')
+        return redirect('inventario')
+
+    nombre_etapa = dict(Lote.ETAPAS)[etapa]
+
+    if mover == vivas:
+        # Se mueve el grupo completo
+        lote.etapa = etapa
+        lote.save()
+    else:
+        # Se separa una parte en un grupo nuevo; el total no cambia
+        with transaction.atomic():
+            lote.cantidad_inicial -= mover
+            lote.save()
+            Lote.objects.create(
+                nombre=f'{lote.nombre} ({nombre_etapa})',
+                etapa=etapa,
+                cantidad_inicial=mover,
+                fecha_ingreso=lote.fecha_ingreso,
+            )
+
+    messages.success(request, f'Se movieron {mover} gallinas de "{lote.nombre}" a {nombre_etapa}.')
+    return redirect('inventario')

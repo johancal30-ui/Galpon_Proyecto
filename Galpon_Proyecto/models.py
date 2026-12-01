@@ -190,6 +190,17 @@ class RegistroConsumo(models.Model):
             })
 
         if self.tipo_alimento:
+            # La población sale de la etapa, solo al crear el registro
+            if self._state.adding:
+                poblacion = poblacion_etapa(self.tipo_alimento)
+                if poblacion <= 0:
+                    raise ValidationError({
+                        'tipo_alimento':
+                            f'No hay gallinas en etapa {self.get_tipo_alimento_display()}. '
+                            f'Regístralas primero en Inventario.'
+                    })
+                self.poblacion_gallinas = poblacion
+
             disponible = stock_alimento(self.tipo_alimento, excluir_id=self.pk)
             if self.bultos_consumidos > disponible:
                 raise ValidationError({
@@ -198,15 +209,24 @@ class RegistroConsumo(models.Model):
                         f'{self.get_tipo_alimento_display()}.'
                 })
             self.stock_disponible = disponible
-
 #(JEFFRY)
 
 class Lote(models.Model):
+    ETAPAS = [
+        ('iniciador', 'Iniciador'),
+        ('engorde', 'Engorde'),
+        ('finalizador', 'Finalizador'),
+        ('medicado', 'Medicado'),
+    ]
+
     nombre = models.CharField(max_length=100)
+    etapa = models.CharField(max_length=20, choices=ETAPAS, null=True, blank=True)
     fecha_ingreso = models.DateField()
     cantidad_inicial = models.PositiveIntegerField(help_text="Cantidad de gallinas al iniciar el lote")
 
     def __str__(self):
+        if self.etapa:
+            return f"{self.nombre} ({self.get_etapa_display()})"
         return self.nombre
 
     @property
@@ -478,3 +498,7 @@ def sincronizar_inventario_alimento():
 @receiver([post_save, post_delete], sender=RegistroConsumo)
 def actualizar_inventario(sender, **kwargs):
     sincronizar_inventario_alimento()
+
+def poblacion_etapa(etapa):
+    """Gallinas vivas en una etapa: suma de aves vivas de sus lotes."""
+    return sum(max(l.aves_vivas, 0) for l in Lote.objects.filter(etapa=etapa))
