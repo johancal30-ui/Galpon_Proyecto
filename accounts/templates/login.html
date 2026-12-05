@@ -18,8 +18,8 @@ body { margin:0; min-height:100vh; padding:32px 20px; display:flex; justify-cont
 .marca { width:fit-content; margin-bottom:24px; padding:7px 16px; font-size:13px; font-weight:700; background:rgba(255,248,232,.55); border:1.5px solid rgba(58,34,16,.25); border-radius:999px; }
 .izq h2 { margin:0 0 14px; font:800 38px/1.1 "Courier New",monospace; }
 .izq p { margin:0 0 20px; max-width:340px; font-size:16px; line-height:1.5; }
-.chips { display:flex; flex-wrap:wrap; gap:8px; }
-.chips span { padding:6px 13px; font-size:13px; font-weight:700; background:var(--durazno); border:1.5px solid var(--borde); border-radius:999px; }
+.chips { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
+.chips span { padding:7px 6px; font-size:13px; font-weight:700; text-align:center; white-space:nowrap; background:var(--durazno); border:1.5px solid var(--borde); border-radius:999px; }
 .izq svg { width:100%; max-width:330px; margin:auto auto 0; display:block; }
 
 /* Panel derecho */
@@ -42,6 +42,7 @@ a:hover { color:var(--cafe); text-decoration:underline; }
 .error { background:#fde4dc; color:#a63a1a; border-color:#a63a1a; }
 .mensaje { background:#fff3c9; color:#6b4a0a; border-color:var(--fuerte); }
 
+@media (max-width:400px) { .chips { grid-template-columns:repeat(2, 1fr); } }
 @media (max-width:860px) { .wrap { flex-direction:column; max-width:480px; } .izq { padding:32px 28px 0; } .izq h2 { font-size:28px; } .izq svg { max-width:230px; } .der { padding:36px 28px; } h1 { font-size:28px; } }
 </style>
 </head>

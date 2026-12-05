@@ -242,6 +242,17 @@
             {% include 'cliente_combo.html' with cliente_inicial_id=venta.cliente_id %}
 
             <div class="form-row">
+                <label for="tipo">Tipo de cubeta:</label>
+                <select id="tipo" name="tipo" required>
+                    <option value="">Elige el tipo...</option>
+                    {% for x in tipos_venta %}
+                    <option value="{{ x.tipo.id }}" data-precio="{{ x.precio|stringformat:'d' }}"{% if x.stock <= 0 %} disabled{% endif %}{% if tipo_elegido == x.tipo.id|stringformat:"s" %} selected{% endif %}>
+                        {{ x.tipo.nombre }} — {{ x.precio_form }} · {% if x.stock > 0 %}stock {{ x.stock }}{% else %}agotada{% endif %}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-row">
                 <label for="cantidad_cubetas">Cantidad de cubetas:</label>
                 <input type="number" id="cantidad_cubetas" name="cantidad_cubetas"
                        value="{{ venta.cantidad_cubetas }}" min="1" required>
