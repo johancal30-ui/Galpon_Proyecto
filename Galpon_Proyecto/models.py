@@ -267,6 +267,7 @@ class RegistroMortalidad(models.Model):
 class Venta(models.Model):
     fecha = models.DateField(default=timezone.localdate)
     cliente = models.ForeignKey('Cliente', on_delete=models.PROTECT, related_name='ventas')
+    tipo = models.ForeignKey('TipoCubeta', on_delete=models.PROTECT, related_name='ventas')
     cantidad_huevos = models.PositiveIntegerField()
     cantidad_cubetas = models.PositiveIntegerField()
     clasificacion = models.CharField(

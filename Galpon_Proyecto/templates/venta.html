@@ -222,6 +222,15 @@
         .pago-fila input { flex: 1 1 220px; width: auto; }
         .pago-fila .btn { margin-top: 7px; padding: 11px 18px; white-space: nowrap; }
         .ayuda { margin: 8px 0 0; font-size: .85rem; font-weight: 600; color: var(--suave); }
+
+        /* ---------- Tipos de cubeta ---------- */
+        .stock-tipos { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: -8px 0 20px; }
+        .stock-tipos .chip { padding: 6px 14px; border-radius: 99px; background: #FFFAF2; border: 2px solid var(--borde); font-size: .85rem; font-weight: 700; }
+        .stock-tipos .chip.agotado { background: var(--cresta-claro); border-color: rgba(192,57,43,.35); color: #7A1F14; }
+        .stock-tipos a { margin-left: auto; font-size: .85rem; font-weight: 700; color: var(--suave); }
+        .precio-info { margin: 8px 0 0; min-height: 1.3em; font-size: .85rem; font-weight: 600; color: var(--suave); }
+        .precio-info.especial { color: #B45F06; }
+        .tipo-etiqueta { display: inline-block; padding: 2px 10px; border-radius: 99px; background: var(--exito-claro); border: 1px solid var(--borde); font-size: .8rem; font-weight: 700; }
     </style>
 {% include "includes/accessibility.html" %}
 </head>
@@ -268,6 +277,14 @@
             </div>
         </div>
 
+        <div class="stock-tipos">
+            <span style="font-size:.85rem;font-weight:700;color:var(--suave);">Stock por tipo:</span>
+            {% for x in tipos_venta %}
+                <span class="chip{% if x.stock <= 0 %} agotado{% endif %}">{{ x.tipo.nombre }}: {{ x.stock }}</span>
+            {% endfor %}
+            <a href="{% url 'precios_cubeta' %}">💲 Cambiar precios</a>
+        </div>
+
         <h3>Nueva venta</h3>
     <form method="post">
         {% csrf_token %}
@@ -276,55 +293,36 @@
             <div class="error-campo">{{ form.non_field_errors }}</div>
         {% endif %}
 
-        <div class="form-row">
-            {{ form.fecha.label_tag }}
-            {{ form.fecha }}
-            {% if form.fecha.errors %}<div class="error-campo">{{ form.fecha.errors }}</div>{% endif %}
-        </div>
-
-        {% include 'cliente_combo.html' with cliente_inicial_id='' %}
-        {% if form.cliente.errors %}<div class="error-campo">{{ form.cliente.errors }}</div>{% endif %}
-
-        <div class="form-row">
-            {{ form.clasificacion.label_tag }}
-            {{ form.clasificacion }}
-            {% if form.clasificacion.errors %}<div class="error-campo">{{ form.clasificacion.errors }}</div>{% endif %}
-        </div>
-
-        <div class="form-row">
-            <label for="{{ form.cantidad_cubetas.id_for_label }}">Cantidad de cubetas:</label>
-            {{ form.cantidad_cubetas }}
-            {% if form.cantidad_cubetas.errors %}<div class="error-campo">{{ form.cantidad_cubetas.errors }}</div>{% endif %}
-        </div>
-
-        <div class="form-row">
-            <label for="{{ form.precio_unitario.id_for_label }}">Precio por cubeta:</label>
-            {{ form.precio_unitario }}
-            {% if form.precio_unitario.errors %}<div class="error-campo">{{ form.precio_unitario.errors }}</div>{% endif %}
-        </div>
-
-        <div class="form-row">
-            <label for="pago_ahora">Pagó ahora (opcional):</label>
-            <div class="pago-fila">
-                <input type="text" inputmode="numeric" id="pago_ahora" name="pago_ahora" value="{{ request.POST.pago_ahora }}" placeholder="Ej: 50000. Déjalo vacío si se lo fían todo">
-                <button type="button" class="btn btn-gris" id="btn_pago_todo">Pagó todo</button>
+            {% include 'cliente_combo.html' with cliente_inicial_id='' %}
+            <div class="form-row">
+                <label for="tipo">Tipo de cubeta:</label>
+                <select id="tipo" name="tipo" required>
+                    <option value="">Elige el tipo...</option>
+                    {% for x in tipos_venta %}
+                    <option value="{{ x.tipo.id }}" data-precio="{{ x.precio|stringformat:'d' }}"{% if x.stock <= 0 %} disabled{% endif %}{% if tipo_elegido == x.tipo.id|stringformat:"s" %} selected{% endif %}>
+                        {{ x.tipo.nombre }} — {{ x.precio_form }} · {% if x.stock > 0 %}stock {{ x.stock }}{% else %}agotada{% endif %}
+                    </option>
+                    {% endfor %}
+                </select>
             </div>
-            <p class="ayuda" id="pago_resumen"></p>
-        </div>
-
-        <button class="btn" type="submit">Registrar venta</button>
-    </form>
-
-        <h3>Ventas registradas</h3>
-        <form method="get">
-            <label for="filtro_clasificacion">Filtrar por clasificación</label>
-            <select id="filtro_clasificacion" name="clasificacion">
-                <option value="">Todas las clasificaciones</option>
-                {% for valor, etiqueta in filtros_clasificacion %}
-                    <option value="{{ valor }}"{% if filtro_clasificacion == valor %} selected{% endif %}>{{ etiqueta }}</option>
-                {% endfor %}
-            </select>
-            <button class="btn" type="submit">Filtrar ventas</button>
+            <div class="form-row">
+                <label for="{{ form.cantidad_cubetas.id_for_label }}">Cantidad de cubetas:</label>
+                {{ form.cantidad_cubetas }}
+            </div>
+            <div class="form-row">
+                <label for="{{ form.precio_unitario.id_for_label }}">Precio por cubeta:</label>
+                {{ form.precio_unitario }}
+                <p class="precio-info" id="precio_info"></p>
+            </div>
+            <div class="form-row">
+                <label for="pago_ahora">Pagó ahora (opcional):</label>
+                <div class="pago-fila">
+                    <input type="text" inputmode="numeric" id="pago_ahora" name="pago_ahora" value="{{ request.POST.pago_ahora }}" placeholder="Ej: 50000. Déjalo vacío si se lo fían todo">
+                    <button type="button" class="btn btn-gris" id="btn_pago_todo">Pagó todo</button>
+                </div>
+                <p class="ayuda" id="pago_resumen"></p>
+            </div>
+            <button class="btn" type="submit">Registrar venta</button>
         </form>
         <div class="tabla-wrapper">
             <table>
@@ -332,6 +330,7 @@
                     <tr>
                         <th>Fecha</th>
                         <th>Cliente</th>
+                        <th>Tipo</th>
                         <th>Huevos</th>
                         <th>Cubetas</th>
                         <th>Clasificación</th>
@@ -345,6 +344,7 @@
                     <tr>
                         <td>{{ venta.fecha|date:"d/m/Y" }}</td>
                         <td>{{ venta.cliente }}</td>
+                        <td><span class="tipo-etiqueta">{{ venta.tipo }}</span></td>
                         <td>{{ venta.cantidad_huevos }}</td>
                         <td>{{ venta.cantidad_cubetas }}</td>
                         <td>{{ venta.get_clasificacion_display|default:'Sin clasificar' }}</td>
@@ -376,6 +376,8 @@
     const pago = document.getElementById('pago_ahora');
     const boton = document.getElementById('btn_pago_todo');
     const resumen = document.getElementById('pago_resumen');
+    const tipo = document.getElementById('tipo');
+    const info = document.getElementById('precio_info');
 
     // Muestra un número como pesos: 144000 -> $144.000
     function dinero(n) {
@@ -395,6 +397,35 @@
             ' · Queda debiendo de esta venta: ' + dinero(Math.max(total - pagado, 0));
     }
 
+    // Precio de lista del tipo elegido (viene en el atributo data-precio de la opción)
+    function precioLista() {
+        const opcion = tipo.options[tipo.selectedIndex];
+        return opcion ? (parseFloat(opcion.dataset.precio) || 0) : 0;
+    }
+
+    function actualizarInfo() {
+        const lista = precioLista();
+        info.classList.remove('especial');
+        if (!tipo.value) { info.textContent = ''; return; }
+        if (!lista) { info.textContent = 'Este tipo no tiene precio de lista: escribe el precio.'; return; }
+        const actual = parseFloat(precio.value) || 0;
+        if (actual && actual !== lista) {
+            info.textContent = 'Precio especial. El precio de lista es ' + dinero(lista);
+            info.classList.add('especial');
+        } else {
+            info.textContent = 'Precio de lista: ' + dinero(lista);
+        }
+    }
+
+    // Al elegir el tipo se llena el precio de lista, pero se puede cambiar a mano
+    tipo.addEventListener('change', function () {
+        const lista = precioLista();
+        if (lista) { precio.value = lista; }
+        actualizarInfo();
+        actualizar();
+    });
+    precio.addEventListener('input', actualizarInfo);
+
     boton.addEventListener('click', function () {
         const total = totalVenta();
         if (!total) {
@@ -409,6 +440,7 @@
         campo.addEventListener('input', actualizar);
     });
     actualizar();
+    actualizarInfo();
 })();
 </script>
 </body>
