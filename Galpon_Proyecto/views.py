@@ -409,7 +409,7 @@ def mortalidad_lista(request):
 @login_required
 def mortalidad_registrar(request):
     if request.method == 'POST':
-        form = RegistroMortalidadForm(request.POST)
+        form = RegistroMortalidadForm(initial={'fecha': timezone.localdate()})
         if form.is_valid():
             registro = form.save(commit=False)
             registro.registrado_por = request.user
@@ -417,7 +417,7 @@ def mortalidad_registrar(request):
             messages.success(request, 'Registro de mortalidad guardado correctamente.')
             return redirect('mortalidad_lista')
     else:
-        form = RegistroMortalidadForm()
+        form = RegistroMortalidadForm(initial={'fecha': timezone.localdate()})
 
     return render(request, 'registrar.html', {'form': form})
 

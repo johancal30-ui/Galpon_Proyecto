@@ -27,12 +27,21 @@ class RegistroConsumoForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields['tipo_alimento'].required = True
 
-class RegistroMortalidadForm(forms.ModelForm):
+class FormularioConLote(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.is_bound and 'lote' not in self.initial:
+            lotes = list(self.fields['lote'].queryset.values_list('pk', flat=True)[:2])
+            if len(lotes) == 1:
+                self.initial['lote'] = lotes[0]
+
+
+class RegistroMortalidadForm(FormularioConLote):
     class Meta:
         model = RegistroMortalidad
         fields = ['lote', 'fecha', 'cantidad', 'causa', 'observaciones']
         widgets = {
-            'fecha': forms.DateInput(attrs={'type': 'date'}),
+            'fecha': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
             'observaciones': forms.Textarea(attrs={'rows': 3, 'placeholder': 'Opcional'}),
         }
         labels = {
@@ -55,21 +64,44 @@ class RegistroMortalidadForm(forms.ModelForm):
 
         # ✅ CRITERIO 4
         lote = self.cleaned_data.get('lote')
-        if lote and cantidad > lote.aves_vivas:
+
+        if cantidad is None or cantidad <= 0:
             raise forms.ValidationError(
-                "La cantidad de muertes no puede ser mayor al total de aves vivas del lote."
+                "La cantidad debe ser mayor a cero."
             )
+
+        if lote:
+            disponibles = lote.aves_vivas
+
+            # Al editar, devolver temporalmente al cálculo
+            # las muertes del registro actual.
+            if self.instance.pk and self.instance.lote_id == lote.pk:
+                disponibles += self.instance.cantidad
+
+            if cantidad > disponibles:
+                raise forms.ValidationError(
+                    f"No puedes registrar más de "
+                    f"{max(0, disponibles)} muertes en este lote."
+                )
 
         return cantidad
 
-    # ✅ CRITERIO 6
     def clean_fecha(self):
         fecha = self.cleaned_data.get('fecha')
+        lote = self.cleaned_data.get('lote')
 
-        if fecha and fecha > timezone.now().date():
-            raise forms.ValidationError("No se puede registrar una fecha futura.")
+        if fecha and fecha > timezone.localdate():
+            raise forms.ValidationError(
+                "No se puede registrar una fecha futura."
+            )
+
+        if fecha and lote and fecha < lote.fecha_ingreso:
+            raise forms.ValidationError(
+                "La fecha no puede ser anterior al ingreso del lote."
+            )
 
         return fecha
+
 
 
 class VentaForm(forms.ModelForm):
