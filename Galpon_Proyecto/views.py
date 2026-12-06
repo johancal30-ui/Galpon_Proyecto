@@ -499,6 +499,7 @@ def registrar_venta(request):
     hoy = timezone.localdate()
     error_manual = None
     tipos_venta = tipos_para_vender()
+    form = VentaForm()   # <- agrega esta línea
 
     if request.method == 'POST':
         with transaction.atomic():
@@ -877,7 +878,7 @@ def registrar_alimento(request):
                 except (ValueError, TypeError):
                     error_manual = "El costo debe ser un número válido."
 
-        # Validar proveedor
+               # Validar proveedor
         if error_manual is None and not proveedor:
             error_manual = "El nombre del proveedor es obligatorio."
 
@@ -892,9 +893,8 @@ def registrar_alimento(request):
                 registrado_por=request.user,
             )
             alimento.save()
-            messages.success(request, f'Ingreso registrado. Costo total: ${alimento.costo_total}')
+            messages.success(request, f'Ingreso registrado. Costo total: {formato_cop(alimento.costo_total)}')
             return redirect('registrar_alimento')
-
     # Calcular el stock por tipo (suma de todos los registros)
     stock_por_tipo = []
     for codigo, nombre in Alimento.TIPOS:
