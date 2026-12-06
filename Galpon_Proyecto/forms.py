@@ -248,18 +248,18 @@ class GastoOperativoForm(forms.ModelForm):
 
 # ... (tus otros forms) ...
 
-class RegistroVacunacionForm(forms.ModelForm):
+class RegistroVacunacionForm(FormularioConLote):
     class Meta:
         model = RegistroVacunacion
         fields = ['lote', 'fecha_aplicacion', 'vacuna', 'gallinas_vacunadas', 'requiere_refuerzo', 'dias_para_refuerzo']
         widgets = {
-            'fecha_aplicacion': forms.DateInput(attrs={'type': 'date'}),
+            'fecha_aplicacion': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
         }
 
     # ✅ CRITERIO 4: Validar fecha futura y cantidad
     def clean_fecha_aplicacion(self):
         fecha = self.cleaned_data.get('fecha_aplicacion')
-        if fecha and fecha > timezone.now().date():
+        if fecha and fecha > timezone.localdate():
             raise forms.ValidationError("No se puede registrar una fecha futura.")
         return fecha
 
