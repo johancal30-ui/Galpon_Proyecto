@@ -31,6 +31,9 @@ from django.core.paginator import Paginator
 # PRODUCCIÓN (JOHAN)
 
 # PRODUCCIÓN (JOHAN)
+from .models import Alimento, Lote, stock_alimento, poblacion_etapa
+
+
 class StockInsuficiente(Exception):
     """Se usa para cancelar un cambio que dejaría el stock en negativo."""
     pass
@@ -348,83 +351,36 @@ def precios_cubeta(request):
 def registrar_consumo(request):
     if request.method == 'POST':
         form = RegistroConsumoForm(request.POST)
-
         if form.is_valid():
-            registro = form.save(commit=False)
+            registro = form.save()
 
-            try:
-                with transaction.atomic():
-                    # Consultar el inventario de alimento
-                    inventario = Inventario.objects.select_for_update().get(
-                        tipo='alimento'
-                    )
-
-                    if registro.bultos_consumidos > inventario.stock_actual:
-                        form.add_error(
-                            'bultos_consumidos',
-                            f'Solo quedan {inventario.stock_actual} '
-                            f'bultos de alimento disponibles.'
-                        )
-                    else:
-                        # Guardar el stock existente antes del consumo
-                        registro.stock_disponible = inventario.stock_actual
-                        registro.save()
-
-                        # Descontar el consumo del inventario general
-                        inventario.stock_actual -= registro.bultos_consumidos
-                        inventario.save(
-                            update_fields=['stock_actual', 'actualizado_en']
-                        )
-
-                        # Actualizar las alertas de stock
-                        inventario.verificar_alerta()
-
-                        # Mostrar advertencia si el consumo es anómalo
-                        if registro.es_consumo_anomalo:
-                            messages.warning(
-                                request,
-                                f"Advertencia: Consumo anómalo "
-                                f"({registro.consumo_gramos_por_gallina} "
-                                f"g/gallina/día) para "
-                                f"{registro.poblacion_gallinas} gallinas. "
-                                f"Verifique un posible desperdicio o "
-                                f"problema de nutrición."
-                            )
-
-                        # Mostrar éxito tanto si es normal como anómalo
-                        messages.success(
-                            request,
-                            f"Registro guardado. Consumo: "
-                            f"{registro.consumo_gramos_por_gallina} "
-                            f"g/gallina/día. "
-                            f"Stock restante: "
-                            f"{inventario.stock_actual} bultos."
-                        )
-
-                        return redirect('registrar_consumo')
-
-            except Inventario.DoesNotExist:
-                form.add_error(
-                    None,
-                    'No existe un inventario de alimento configurado. '
-                    'Configure el inventario antes de registrar consumos.'
-                )
-
+            messages.success(
+                request,
+                f"Registro guardado. Consumo: "
+                f"{registro.consumo_gramos_por_gallina} g/gallina/día. "
+                f"Stock restante de {registro.get_tipo_alimento_display()}: "
+                f"{registro.stock_restante} bultos."
+            )
+            return redirect('registrar_consumo')
     else:
         form = RegistroConsumoForm()
 
     registros = RegistroConsumo.objects.all().order_by('-fecha', '-id')
     inventario = Inventario.objects.filter(tipo='alimento').first()
+    stock_por_tipo = [
+        {'tipo': nombre, 'bultos': stock_alimento(codigo)}
+        for codigo, nombre in Alimento.TIPOS
+    ]
 
-    return render(
-        request,
-        'consumo_form.html',
-        {
-            'form': form,
-            'registros': registros,
-            'inventario': inventario,
-        }
-    )
+    poblaciones = {codigo: poblacion_etapa(codigo) for codigo, _ in Alimento.TIPOS}
+
+    return render(request, 'consumo_form.html', {
+        'form': form,
+        'registros': registros,
+        'inventario': inventario,
+        'stock_por_tipo': stock_por_tipo,
+        'poblaciones': poblaciones,
+    })
 
 
 # MORTALIDAD (JEFFRY)
@@ -783,7 +739,7 @@ def editar_venta(request, pk):
             venta.cantidad_huevos = cantidad_int * 30
             venta.total = cantidad_int * precio_float
             venta.fecha = fecha_venta
-            venta.save()
+            venta.save() 
             messages.success(request, 'Venta actualizada correctamente.')
             return redirect('registrar_venta')
 
@@ -904,7 +860,7 @@ def registrar_alimento(request):
     stock_por_tipo = []
     for codigo, nombre in Alimento.TIPOS:
         registros = Alimento.objects.filter(tipo=codigo)
-        total_bultos = registros.aggregate(Sum('cantidad_bultos'))['cantidad_bultos__sum'] or 0
+        total_bultos = stock_alimento(codigo)
         costo_total = registros.aggregate(Sum('costo_total'))['costo_total__sum'] or 0
         ultimo = registros.order_by('-fecha').first()
         proveedor_ultimo = ultimo.proveedor if ultimo else 'Sin registrar'
@@ -1064,15 +1020,14 @@ def inventario(request):
             ).first()
 
             if inventario_existente:
-                inventario_existente.stock_actual = datos.stock_actual
-                inventario_existente.stock_minimo = datos.stock_minimo
+                if datos.tipo == 'alimento':
+                    # El stock de alimento es automático: solo se edita el mínimo
+                    inventario_existente.stock_minimo = datos.stock_minimo
+                else:
+                    inventario_existente.stock_actual = datos.stock_actual
+                    inventario_existente.stock_minimo = datos.stock_minimo
                 inventario_existente.save()
                 inventario_guardado = inventario_existente
-            else:
-                datos.save()
-                inventario_guardado = datos
-
-            inventario_guardado.verificar_alerta()
 
             if inventario_guardado.stock_bajo:
                 messages.warning(
@@ -1097,6 +1052,13 @@ def inventario(request):
     inventarios = Inventario.objects.all()
     alertas = AlertaStock.objects.filter(activa=True)
 
+    poblacion_por_etapa = [
+        {'codigo': c, 'nombre': n, 'cantidad': poblacion_etapa(c)}
+        for c, n in Lote.ETAPAS
+    ]
+    total_gallinas = sum(p['cantidad'] for p in poblacion_por_etapa)
+    lotes = Lote.objects.all().order_by('nombre')
+
     return render(
         request,
         'inventario.html',
@@ -1104,6 +1066,10 @@ def inventario(request):
             'form': form,
             'inventarios': inventarios,
             'alertas': alertas,
+            'poblacion_por_etapa': poblacion_por_etapa,
+            'total_gallinas': total_gallinas,
+            'lotes': lotes,
+            'etapas': Lote.ETAPAS,
         }
     )
 
@@ -1117,6 +1083,14 @@ def agregar_bultos(request):
         if form.is_valid():
             tipo = form.cleaned_data['tipo']
             cantidad = form.cleaned_data['cantidad']
+
+            if tipo == 'alimento':
+                messages.info(
+                    request,
+                    'Los bultos de alimento se registran en el módulo Alimento '
+                    '(Registrar ingreso). El inventario se actualiza solo.'
+                )
+                return redirect('registrar_alimento')
 
             inventario_obj = Inventario.objects.filter(
                 tipo=tipo
@@ -1152,6 +1126,7 @@ def agregar_bultos(request):
 
 
 # GASTOS OPERATIVOS ANDRES
+
 @login_required
 def registrar_gasto(request):
     form = GastoOperativoForm()
@@ -1733,3 +1708,78 @@ def eliminar_abono(request, pk):
         'abono': abono,
         'deuda_despues': deuda_despues,
     })
+
+
+@login_required
+def registrar_gallinas_etapa(request):
+    if request.method == 'POST':
+        nombre = request.POST.get('nombre', '').strip()
+        etapa = request.POST.get('etapa', '')
+        cantidad = request.POST.get('cantidad', '').strip()
+
+        if not nombre:
+            messages.error(request, 'Escribe un nombre para el grupo de gallinas.')
+        elif etapa not in [c for c, _ in Lote.ETAPAS]:
+            messages.error(request, 'Selecciona una etapa válida.')
+        elif not cantidad.isdigit() or int(cantidad) <= 0:
+            messages.error(request, 'La cantidad debe ser un número mayor a cero.')
+        else:
+            Lote.objects.create(
+                nombre=nombre, etapa=etapa,
+                cantidad_inicial=int(cantidad),
+                fecha_ingreso=timezone.localdate(),
+            )
+            messages.success(request, f'Se registraron {cantidad} gallinas en etapa {etapa}.')
+    return redirect('inventario')
+
+
+@login_required
+def mover_lote_etapa(request):
+    if request.method != 'POST':
+        return redirect('inventario')
+
+    lote = Lote.objects.filter(pk=request.POST.get('lote')).first()
+    etapa = request.POST.get('etapa', '')
+    cantidad = request.POST.get('cantidad', '').strip()
+
+    if lote is None:
+        messages.error(request, 'Selecciona un grupo de gallinas.')
+        return redirect('inventario')
+
+    if etapa not in [c for c, _ in Lote.ETAPAS]:
+        messages.error(request, 'Selecciona una etapa válida.')
+        return redirect('inventario')
+
+    if etapa == lote.etapa:
+        messages.error(request, 'Ese grupo ya está en esa etapa.')
+        return redirect('inventario')
+
+    vivas = lote.aves_vivas
+    if not cantidad:
+        mover = vivas
+    elif cantidad.isdigit() and 0 < int(cantidad) <= vivas:
+        mover = int(cantidad)
+    else:
+        messages.error(request, f'La cantidad debe estar entre 1 y {vivas}.')
+        return redirect('inventario')
+
+    nombre_etapa = dict(Lote.ETAPAS)[etapa]
+
+    if mover == vivas:
+        # Se mueve el grupo completo
+        lote.etapa = etapa
+        lote.save()
+    else:
+        # Se separa una parte en un grupo nuevo; el total no cambia
+        with transaction.atomic():
+            lote.cantidad_inicial -= mover
+            lote.save()
+            Lote.objects.create(
+                nombre=f'{lote.nombre} ({nombre_etapa})',
+                etapa=etapa,
+                cantidad_inicial=mover,
+                fecha_ingreso=lote.fecha_ingreso,
+            )
+
+    messages.success(request, f'Se movieron {mover} gallinas de "{lote.nombre}" a {nombre_etapa}.')
+    return redirect('inventario')

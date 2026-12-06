@@ -10,20 +10,22 @@ from .models import RegistroVacunacion
 class RegistroConsumoForm(forms.ModelForm):
     class Meta:
         model = RegistroConsumo
-        fields = ['poblacion_gallinas', 'bultos_consumidos']
+        fields = ['tipo_alimento', 'bultos_consumidos']
         widgets = {
-            'poblacion_gallinas': forms.NumberInput(attrs={
-                'class': 'form-control'
-            }),
+            'tipo_alimento': forms.Select(attrs={'class': 'form-control'}),
             'bultos_consumidos': forms.NumberInput(attrs={
                 'class': 'form-control',
                 'step': '0.01'
             }),
         }
         labels = {
-            'poblacion_gallinas': 'Población de gallinas',
+            'tipo_alimento': 'Tipo de alimento',
             'bultos_consumidos': 'Bultos de alimento gastados hoy',
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['tipo_alimento'].required = True
 
 class RegistroMortalidadForm(forms.ModelForm):
     class Meta:

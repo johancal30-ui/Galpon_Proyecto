@@ -38,6 +38,8 @@ urlpatterns = [
     # Inventario y alertas de stock (Jhon)
     path('inventario/', views.inventario, name='inventario'),
     path('inventario/agregar/', views.agregar_bultos, name='agregar_bultos'),
+    path('inventario/gallinas/registrar/', views.registrar_gallinas_etapa, name='registrar_gallinas_etapa'),
+    path('inventario/gallinas/mover/', views.mover_lote_etapa, name='mover_lote_etapa'),
 
     # Gastos operativos (Andrés - KAN-14)
     path('gastos/', views.registrar_gasto, name='registrar_gasto'),
