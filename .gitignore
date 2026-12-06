@@ -6,3 +6,14 @@ venv/
 .venv/
 env/
 db.sqlite3
+# Bases de datos y respaldos locales (nunca al repositorio: contienen usuarios y datos reales).
+# Nota: db.sqlite3 y db_respaldo.sqlite3 se agregaron antes de esta regla y Git los sigue rastreando
+# hasta ejecutar "git rm --cached" (ver PROPUESTA_SEGURIDAD.md, punto 3.1).
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Archivos generados en un servidor (collectstatic y caché compartida en archivo)
+staticfiles/
+.cache_galpon/

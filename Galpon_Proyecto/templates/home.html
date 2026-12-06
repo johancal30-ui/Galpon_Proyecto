@@ -109,6 +109,10 @@
             font-weight: 600;
         }
         .salir:hover { background: var(--tinta); color: var(--fondo); }
+        /* Cerrar sesión es un botón (POST) con el mismo aspecto que el enlace anterior */
+        .form-salir { margin: 0; }
+        button.salir { background: none; font-family: inherit; font-size: inherit; line-height: inherit; cursor: pointer; }
+        .pendientes { color: inherit; font-weight: 700; }
 
         .saludo {
             display: flex;
@@ -345,8 +349,8 @@
 
         <div class="portada-interior">
             <div class="barra">
-                <span>Sesión iniciada como <strong>{{ user.username }}</strong></span>
-                <a class="salir" href="{% url 'accounts:logout' %}">Cerrar sesión</a>
+                <span>Sesión iniciada como <strong>{{ user.username }}</strong>{% if cuentas_pendientes %} · <a class="pendientes" href="/admin/auth/user/?is_active__exact=0">{{ cuentas_pendientes }} cuenta{{ cuentas_pendientes|pluralize }} por aprobar</a>{% endif %}</span>
+                <form class="form-salir" method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit" class="salir">Cerrar sesión</button></form>
             </div>
 
             <div class="saludo">
@@ -437,7 +441,7 @@
             <h2>Precios</h2>
             <p>Define los precios de venta de cada tipo de cubeta.</p>
             <span class="abrir">Abrir precios</span>
-           
+        </a>
         <!-- Vacunación (Oculto hasta que la URL exista) -->
         
         <a class="modulo modulo-vacunacion" href="{% url 'vacunacion_lista' %}">

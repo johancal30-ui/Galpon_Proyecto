@@ -175,32 +175,32 @@
             {% csrf_token %}
             
             <div class="campo">
-                <label>Lote:</label>
+                <label for="{{ form.lote.id_for_label }}">Lote:</label>
                 {{ form.lote }}
                 {% if form.lote.errors %}<div class="error">{{ form.lote.errors.0 }}</div>{% endif %}
             </div>
 
             <div class="campo">
-                <label>Fecha:</label>
+                <label for="{{ form.fecha.id_for_label }}">Fecha:</label>
                 {{ form.fecha }}
                 {% if form.fecha.errors %}<div class="error">{{ form.fecha.errors.0 }}</div>{% endif %}
             </div>
 
             <div class="campo">
-                <label>Cantidad de aves muertas:</label>
+                <label for="{{ form.cantidad.id_for_label }}">Cantidad de aves muertas:</label>
                 {{ form.cantidad }}
                 <div class="ayuda">Número entero, mayor a cero, y no mayor al total de aves vivas.</div>
                 {% if form.cantidad.errors %}<div class="error">{{ form.cantidad.errors.0 }}</div>{% endif %}
             </div>
 
             <div class="campo">
-                <label>Causa:</label>
+                <label for="{{ form.causa.id_for_label }}">Causa:</label>
                 {{ form.causa }}
                 {% if form.causa.errors %}<div class="error">{{ form.causa.errors.0 }}</div>{% endif %}
             </div>
 
             <div class="campo">
-                <label>Observaciones (opcional):</label>
+                <label for="{{ form.observaciones.id_for_label }}">Observaciones (opcional):</label>
                 {{ form.observaciones }}
                 {% if form.observaciones.errors %}<div class="error">{{ form.observaciones.errors.0 }}</div>{% endif %}
             </div>

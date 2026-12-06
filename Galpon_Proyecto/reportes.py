@@ -1,4 +1,5 @@
 """Construye el reporte anual en Excel (HU 11). No depende de Django."""
+from copy import copy
 from io import BytesIO
 
 from openpyxl import Workbook
@@ -174,12 +175,24 @@ def construir_reporte(anio, ventas_mes, gastos_mes, huevos_mes,
         h = wb.create_sheet(titulo)
         for col, texto in enumerate(columnas, start=1):
             _encabezado(h.cell(row=1, column=col, value=texto))
+        # Rendimiento: aplicar el borde y el formato celda por celda era lo más lento del reporte (con miles de
+        # registros, ~4 s). Se aplica una vez por tipo de celda y luego se copia el estilo ya armado.
+        estilos = {}
         for r, fila in enumerate(filas, start=2):
             for col, valor in enumerate(fila, start=1):
                 c = h.cell(row=r, column=col, value=valor)
-                c.border = BORDE
-                if col in formatos:
-                    c.number_format = FMT_DINERO
+                if isinstance(valor, str) and valor.startswith('='):
+                    # Un cliente o una descripción que empiece por "=" se guarda como texto, nunca como
+                    # fórmula (evita fórmulas o enlaces maliciosos escritos en los datos).
+                    c.data_type = 's'
+                clave = (col in formatos, c.number_format)   # el formato de fecha lo pone openpyxl
+                if clave in estilos:
+                    c._style = copy(estilos[clave])
+                else:
+                    c.border = BORDE
+                    if col in formatos:
+                        c.number_format = FMT_DINERO
+                    estilos[clave] = copy(c._style)
         for col in range(1, len(columnas) + 1):
             h.column_dimensions[get_column_letter(col)].width = 20
         h.freeze_panes = "A2"

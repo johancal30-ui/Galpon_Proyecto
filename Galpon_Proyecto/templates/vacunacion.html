@@ -263,7 +263,7 @@
         </div>
     </div>
 
-    <div class="tabla-contenedor">
+    <div class="tabla-contenedor" id="tabla-registros">
         <table>
             <thead>
                 <tr>
@@ -297,7 +297,9 @@
                         <!-- BOTONES DE EDITAR Y ELIMINAR (CORREGIDOS) -->
                         <div class="acciones-grupo">
                             <a class="accion editar" href="{% url 'vacunacion_editar' reg.id %}" title="Editar">📝</a>
-                            <a class="accion eliminar" href="{% url 'vacunacion_eliminar' reg.id %}" title="Eliminar">🗑️</a>
+                            {% if user.is_superuser %}
+                                <a class="accion eliminar" href="{% url 'vacunacion_eliminar' reg.id %}" title="Eliminar">🗑️</a>
+                            {% endif %}
                         </div>
                     </td>
                 </tr>
@@ -311,6 +313,12 @@
             </tbody>
         </table>
     </div>
+    {% if registros.has_other_pages %}
+        {# Paginación compartida del proyecto (la misma de Ventas y Clientes); solo aparece con más de 20 registros #}
+        <div style="--radio: 14px; --suave: #7A5A3A; --sol: #F7C948;">
+            {% include 'paginacion.html' with pagina=registros rango=rango_paginas ancla='tabla-registros' %}
+        </div>
+        {% endif %}
 </div>
 
 </body>

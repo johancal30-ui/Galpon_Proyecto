@@ -88,7 +88,7 @@
         }
         label { display: block; margin-top: 16px; font-weight: 700; font-size: 0.9rem; color: var(--tinta); }
         label:first-of-type { margin-top: 0; }
-        input[type="text"], input[type="number"], select {
+        input[type="text"], input[type="number"], input[type="date"], select {
             width: 100%;
             padding: 11px 14px;
             margin-top: 7px;
@@ -198,6 +198,24 @@
         .celda small { display: block; color: var(--suave); font-size: .74rem; font-weight: 600; }
         .celda-vacia { color: #B79A7C; }
         @media (max-width: 380px) { .tipos-grid { grid-template-columns: 1fr; } }
+
+        /* ---------- Generar suma ---------- */
+        .suma-form { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; margin-top: 14px; }
+        .suma-form .suma-campo { flex: 1 1 170px; }
+        .suma-form .suma-campo label { margin-top: 0; }
+        .suma-botones { display: flex; gap: 10px; flex-wrap: wrap; }
+        .suma-botones button, .suma-botones .btn { margin-top: 0; }
+        .resumen-suma { margin-top: 16px; padding: 18px; background: #FFFAF2; border: 2px solid var(--naranja-fuerte); border-radius: var(--radio); }
+        .resumen-suma h4 { margin: 0 0 14px; font-size: 1.05rem; }
+        .suma-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+        .suma-card { background: #fff; border: 2px solid var(--borde); border-radius: 12px; padding: 12px 14px; }
+        .suma-card .nombre { font-size: .8rem; font-weight: 800; text-transform: uppercase; letter-spacing: .6px; color: var(--suave); }
+        .suma-card .cantidad { margin: 2px 0 0; font-size: 1.6rem; font-weight: 800; line-height: 1.2; }
+        .suma-card .cantidad span { font-size: .85rem; font-weight: 700; }
+        .suma-card small { color: var(--suave); font-weight: 600; }
+        .suma-total { margin-top: 12px; padding: 12px 16px; background: var(--exito-claro); border: 2px solid var(--borde); border-radius: 12px; font-weight: 700; }
+        .suma-pie { margin: 12px 0 0; font-size: .88rem; color: var(--suave); font-weight: 600; }
+        .filtro-activo { font-size: .9rem; }
     </style>
 {% include "includes/accessibility.html" %}
 </head>
@@ -227,8 +245,49 @@
             <button type="submit">Guardar registro</button>
         </form>
 
+        <h3 id="suma">Generar suma</h3>
+        <p>Elige las fechas para ver cuántas cubetas se generaron de cada tipo. Si dejas las fechas vacías, suma todo el historial.</p>
+
+        {% if error_fechas %}<div class="mensaje-error">{{ error_fechas }}</div>{% endif %}
+
+        <form method="get" action="{% url 'registrar_produccion' %}#suma" class="suma-form">
+            <div class="suma-campo">
+                <label for="desde">Desde:</label>
+                <input type="date" id="desde" name="desde" value="{{ desde_valor }}">
+            </div>
+            <div class="suma-campo">
+                <label for="hasta">Hasta:</label>
+                <input type="date" id="hasta" name="hasta" value="{{ hasta_valor }}">
+            </div>
+            <div class="suma-botones">
+                <button type="submit" name="suma" value="1">Generar suma</button>
+                <a class="btn btn-gris" href="{% url 'registrar_produccion' %}#suma">Limpiar</a>
+            </div>
+        </form>
+
+        {% if resumen %}
+        <div class="resumen-suma">
+            <h4>🥚 {{ resumen.titulo }}</h4>
+            <div class="suma-grid">
+                {% for f in resumen.filas %}
+                <div class="suma-card">
+                    <div class="nombre">Cubeta {{ f.tipo.nombre }}</div>
+                    <p class="cantidad">{{ f.cubetas }} <span>cubetas</span></p>
+                    <small>{{ f.huevos }} huevos</small>
+                </div>
+                {% endfor %}
+            </div>
+            <div class="suma-total">Total: {{ resumen.total_cubetas }} cubetas · {{ resumen.total_huevos }} huevos</div>
+            <p class="suma-pie">Huevos rotos en este periodo: <b>{{ resumen.rotos }}</b> · Registros sumados: {{ resumen.registros }}</p>
+        </div>
+        {% endif %}
+
         <h3 id="registros-produccion">Registros existentes</h3>
+        {% if hay_filtro %}
+        <p class="filtro-activo">Mostrando solo el periodo elegido. <a href="{% url 'registrar_produccion' %}#registros-produccion">Ver todos</a></p>
+        {% else %}
         <p>En cada tipo se ve el número de cubetas y debajo los huevos recogidos.</p>
+        {% endif %}
         <div class="tabla-wrapper">
             <table>
                 <thead>
@@ -247,14 +306,16 @@
                         <td>
                             {% if celda %}
                             <div class="celda"><b>{{ celda.cubetas }}</b> <span style="font-size:.8rem;">cub.</span>
-                                <small>{{ celda.huevos }} huevos{% if celda.sobrantes %} · sobran {{ celda.sobrantes }}{% endif %}</small></div>
+                                <small>{{ celda.huevos }} huevos</small>{% if celda.sobrantes %}<small>sobran {{ celda.sobrantes }}</small>{% endif %}</div>
                             {% else %}<span class="celda-vacia">—</span>{% endif %}
                         </td>
                         {% endfor %}
                         <td>{{ registro.cantidad_huevos_rotos }}</td>
                         <td>
                             <a class="accion editar" href="{% url 'editar_produccion' registro.id %}" title="Editar">📝</a>
-                            <a class="accion eliminar" href="{% url 'eliminar_produccion' registro.id %}" title="Eliminar">🗑️</a>
+                            {% if user.is_superuser %}
+                                <a class="accion eliminar" href="{% url 'eliminar_produccion' registro.id %}" title="Eliminar">🗑️</a>
+                            {% endif %}
                         </td>
                     </tr>
                     {% empty %}

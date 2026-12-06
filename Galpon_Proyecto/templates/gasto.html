@@ -344,7 +344,9 @@
                         <td>${{ gasto.monto_form }}</td>
                         <td>
                             <a class="accion editar" href="{% url 'editar_gasto' gasto.id %}" title="Editar">📝</a>
-                            <a class="accion eliminar" href="{% url 'eliminar_gasto' gasto.id %}" title="Eliminar">🗑️</a>
+                            {% if user.is_superuser %}
+                                <a class="accion eliminar" href="{% url 'eliminar_gasto' gasto.id %}" title="Eliminar">🗑️</a>
+                            {% endif %}
                         </td>
                     </tr>
                     {% empty %}

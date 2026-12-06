@@ -231,14 +231,32 @@
                 <div class="error-campo">{{ form.non_field_errors }}</div>
             {% endif %}
             {% for campo in form %}
-                <div class="form-row">
-                    {{ campo.label_tag }}
-                    {{ campo }}
+                {% if campo.name == 'cliente' %}
+                    {# Cliente con búsqueda: envía el id del cliente, que es lo que espera el formulario #}
+                    {% include 'cliente_combo.html' with cliente_inicial_id=venta.cliente_id %}
                     {% if campo.errors %}<div class="error-campo">{{ campo.errors }}</div>{% endif %}
-                    {% if campo.name == 'cliente' %}
-                        <a href="{% url 'registrar_cliente' %}?next_venta={{ venta.id }}" style="font-size:.85rem;font-weight:700;color:var(--naranja-fuerte)">+ Agregar cliente nuevo</a>
-                    {% endif %}
-                </div>
+                    <a href="{% url 'registrar_cliente' %}?next_venta={{ venta.id }}" style="font-size:.85rem;font-weight:700;color:var(--naranja-fuerte)">+ Agregar cliente nuevo</a>
+                {% elif campo.name == 'tipo' %}
+                    {# Tipo de cubeta (Johan): muestra precio de lista y stock disponible #}
+                    <div class="form-row">
+                        <label for="tipo">Clasificación (tipo de cubeta):</label>
+                        <select id="tipo" name="tipo" required>
+                            <option value="">Elige el tipo...</option>
+                            {% for x in tipos_venta %}
+                            <option value="{{ x.tipo.id }}" data-precio="{{ x.precio|stringformat:'d' }}"{% if x.stock <= 0 %} disabled{% endif %}{% if tipo_elegido == x.tipo.id|stringformat:"s" %} selected{% endif %}>
+                                {{ x.tipo.nombre }} — {{ x.precio_form }} · {% if x.stock > 0 %}stock {{ x.stock }}{% else %}agotada{% endif %}
+                            </option>
+                            {% endfor %}
+                        </select>
+                        {% if campo.errors %}<div class="error-campo">{{ campo.errors }}</div>{% endif %}
+                    </div>
+                {% else %}
+                    <div class="form-row">
+                        {{ campo.label_tag }}
+                        {{ campo }}
+                        {% if campo.errors %}<div class="error-campo">{{ campo.errors }}</div>{% endif %}
+                    </div>
+                {% endif %}
             {% endfor %}
 
             <div class="acciones-form">
@@ -247,5 +265,19 @@
             </div>
         </form>
     </div>
+<script>
+// Al cambiar la clasificación se pone el precio de la página de precios.
+// Al abrir la venta se respeta su precio original, y se puede escribir un precio especial.
+(function () {
+    const tipo = document.getElementById('tipo');
+    const precio = document.getElementById('id_precio_unitario');
+    if (!tipo || !precio) { return; }
+    tipo.addEventListener('change', function () {
+        const opcion = tipo.options[tipo.selectedIndex];
+        const lista = opcion ? (parseFloat(opcion.dataset.precio) || 0) : 0;
+        if (lista) { precio.value = lista; }
+    });
+})();
+</script>
 </body>
 </html>

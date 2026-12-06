@@ -22,11 +22,20 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = config('SECRET_KEY')
+# Para cambiar la clave sin cerrar de golpe todas las sesiones: poner la clave anterior aquí (en el .env)
+# durante unos días y luego quitarla. Ver MANUAL_DE_ADMINISTRADOR.md.
+SECRET_KEY_FALLBACKS = config('SECRET_KEY_FALLBACKS', default='', cast=lambda v: [x for x in v.split(',') if x])
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = config('DEBUG', default=True, cast=bool)
+# Por defecto APAGADO (seguro para producción). En el computador de desarrollo se activa con DEBUG=True en el .env.
+DEBUG = config('DEBUG', default=False, cast=bool)
 
-ALLOWED_HOSTS = []
+def _lista(valor):
+    return [x.strip() for x in valor.split(',') if x.strip()]
+
+# Servidores permitidos y orígenes de confianza para CSRF: se leen del .env (ver .env.example).
+ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='127.0.0.1,localhost,[::1]', cast=_lista)
+CSRF_TRUSTED_ORIGINS = config('CSRF_TRUSTED_ORIGINS', default='', cast=_lista)
 
 
 # Application definition
@@ -51,6 +60,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'accounts.middleware.RenovarSesionPorActividad',   # cierre por inactividad sin escribir en cada clic
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -82,6 +92,11 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
+        # Varias personas guardando a la vez: cada transacción toma el turno de escritura al empezar y las
+        # demás esperan (hasta 20 s) en lugar de fallar con "database is locked" (error 500).
+        # Medido en etapa 6 con 20 ventas simultáneas: antes 17 errores 500; ahora 0.
+        # No cambia el archivo de la base (no es el modo WAL).
+        'OPTIONS': {'transaction_mode': 'IMMEDIATE', 'timeout': 20},
     }
 }
 
@@ -122,12 +137,42 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'   # destino de "python manage.py collectstatic" en un servidor
+
+# Caché: guarda los contadores de intentos de inicio de sesión y de recuperación de contraseña.
+# - Desarrollo (DEBUG=True): en memoria, suficiente para runserver (un solo proceso).
+# - Producción (DEBUG=False): por defecto en archivos (carpeta .cache_galpon, fuera de Git), que comparten todos
+#   los procesos del servidor; así el límite de intentos funciona aunque haya varios. Alternativas en el .env:
+#   CACHE_COMPARTIDA=base_de_datos (y "python manage.py createcachetable") o CACHE_COMPARTIDA=memoria.
+_CACHE = config('CACHE_COMPARTIDA', default='' if DEBUG else 'archivo')
+if _CACHE == 'base_de_datos':
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.db.DatabaseCache', 'LOCATION': 'cache_galpon'}}
+elif _CACHE == 'archivo':
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
+                          'LOCATION': config('CACHE_CARPETA', default=str(BASE_DIR / '.cache_galpon'))}}
+else:
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
 
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+# Correo (recuperación de contraseña). Todo se lee del archivo .env (nunca se sube a Git).
+# Por defecto se usa la consola: el correo se imprime en la terminal y NO se envía.
+# Para enviar correos reales (gratis con Gmail + "contraseña de aplicación"), en .env:
+#   EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+#   EMAIL_HOST_USER=cuenta@gmail.com
+#   EMAIL_HOST_PASSWORD=contraseña_de_aplicacion_de_16_letras
+EMAIL_BACKEND = config('EMAIL_BACKEND', default='django.core.mail.backends.console.EmailBackend')
+EMAIL_HOST = config('EMAIL_HOST', default='smtp.gmail.com')
+EMAIL_PORT = config('EMAIL_PORT', default=587, cast=int)
+EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
+EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
+# Google muestra la contraseña de aplicación en 4 grupos separados por espacios: se quitan los espacios
+EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='').replace(' ', '')
+EMAIL_TIMEOUT = config('EMAIL_TIMEOUT', default=20, cast=int)
+DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default=EMAIL_HOST_USER or 'webmaster@localhost')
+PASSWORD_RESET_TIMEOUT = config('PASSWORD_RESET_TIMEOUT', default=60 * 60 * 24 * 3, cast=int)  # vigencia del enlace (Django: 3 días)
 
 LOGIN_URL = 'accounts:login'                # A dónde ir si no está logueado
 LOGIN_REDIRECT_URL = 'accounts:home'        # A dónde ir después de iniciar sesión
@@ -135,4 +180,28 @@ LOGOUT_REDIRECT_URL = 'accounts:login'      # A dónde ir después de cerrar ses
 
 # Configuración de sesión
 SESSION_COOKIE_AGE = 900                    # La sesión expira en 15 minutos
-SESSION_SAVE_EVERY_REQUEST = True 
+SESSION_SAVE_EVERY_REQUEST = False   # la renueva accounts.middleware.RenovarSesionPorActividad (máx. cada 30 s)
+SESSION_COOKIE_HTTPONLY = True        # JavaScript no puede leer la cookie de sesión
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_SAMESITE = 'Lax'
+
+# Producción con HTTPS (USAR_HTTPS=True en el .env del servidor). En desarrollo queda apagado.
+USAR_HTTPS = config('USAR_HTTPS', default=False, cast=bool)
+SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = USAR_HTTPS
+SECURE_SSL_REDIRECT = USAR_HTTPS
+if USAR_HTTPS:
+    SECURE_HSTS_SECONDS = config('SECURE_HSTS_SECONDS', default=3600, cast=int)
+X_FRAME_OPTIONS = 'DENY'
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = 'same-origin'
+
+# Mensajes de error (por ejemplo, si falla el envío del correo de recuperación) en la terminal.
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {'consola': {'class': 'logging.StreamHandler'}},
+    'loggers': {'django.contrib.auth': {'handlers': ['consola'], 'level': 'ERROR'},
+                'accounts': {'handlers': ['consola'], 'level': 'WARNING'}},
+} 
+# Tipo de id que ya usan todas las tablas (evita los avisos W042 sin crear migraciones).
+DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'

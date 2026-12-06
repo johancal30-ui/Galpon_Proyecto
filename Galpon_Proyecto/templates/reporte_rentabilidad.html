@@ -169,12 +169,12 @@
     <!-- Filtros -->
     <form method="get" class="filtros-tarjeta">
         <div class="campo">
-            <label>Fecha Inicial:</label>
-            <input type="date" name="fecha_inicio" value="{{ fecha_inicio }}" required>
+            <label for="rent-inicio">Fecha Inicial:</label>
+            <input type="date" id="rent-inicio" name="fecha_inicio" value="{{ fecha_inicio }}" required>
         </div>
         <div class="campo">
-            <label>Fecha Final:</label>
-            <input type="date" name="fecha_fin" value="{{ fecha_fin }}" required>
+            <label for="rent-fin">Fecha Final:</label>
+            <input type="date" id="rent-fin" name="fecha_fin" value="{{ fecha_fin }}" required>
         </div>
         <button type="submit" class="btn-generar">Generar Reporte</button>
     </form>

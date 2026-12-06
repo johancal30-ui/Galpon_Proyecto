@@ -1,3 +1,6 @@
+<!DOCTYPE html>
+<html lang="es">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 {% include "includes/accessibility.html" %}
 
 <style>
@@ -296,6 +299,18 @@
         background: var(--durazno-hover);
     }
 
+    /* Aviso de consumo fuera del rango habitual */
+    .consumo-anomalo { cursor: help; position: relative; }
+    .solo-lector {
+        position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+        overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+    }
+    .nota-anomalo {
+        margin: 10px 0 0;
+        color: var(--cafe-suave);
+        font-size: .85rem;
+    }
+
     /* Decoración inferior */
     .decoracion-granja {
         text-align: center;
@@ -464,17 +479,37 @@
     <div class="ayuda">Se calcula automáticamente con las gallinas vivas de la etapa elegida.</div>
 </div>
 
+<div class="campo-alimento">
+    <div class="campo-icono">🐓</div>
+    <label for="{{ form.gallinas_alimentadas.id_for_label }}">Gallinas alimentadas</label>
+    {{ form.gallinas_alimentadas }}
+    <div class="ayuda">¿A cuántas gallinas se les dio este alimento? No puede ser mayor que la población de la etapa.</div>
+    {% if form.gallinas_alimentadas.errors %}
+        <div class="error-campo">
+            ⚠️ {{ form.gallinas_alimentadas.errors.0 }}
+        </div>
+    {% endif %}
+</div>
+
 {{ poblaciones|json_script:"poblaciones-data" }}
 <script>
     const poblaciones = JSON.parse(document.getElementById('poblaciones-data').textContent);
     const selectTipo = document.getElementById('{{ form.tipo_alimento.id_for_label }}');
     const poblacionVisible = document.getElementById('poblacion-visible');
+    const gallinas = document.getElementById('{{ form.gallinas_alimentadas.id_for_label }}');
 
     function actualizarPoblacion() {
         const tipo = selectTipo.value;
         poblacionVisible.value = tipo
             ? poblaciones[tipo] + ' gallinas'
             : 'Elige un tipo de alimento';
+        // Las gallinas alimentadas no pueden superar la población de la etapa
+        if (tipo) {
+            gallinas.max = poblaciones[tipo];
+            if (!gallinas.value) { gallinas.value = poblaciones[tipo]; }
+        } else {
+            gallinas.removeAttribute('max');
+        }
     }
 
     selectTipo.addEventListener('change', actualizarPoblacion);
@@ -495,7 +530,7 @@
     </h2>
 
     {% if registros %}
-        <div style="overflow-x: auto;">
+        <div style="overflow-x: auto;" id="tabla-registros">
             <table style="width: 100%; border-collapse: collapse; text-align: left;">
                 <thead>
                     <tr style="background: #e8f2df; color: #245c38;">
@@ -503,6 +538,7 @@
                         <!-- NUEVO: columna Tipo -->
                         <th style="padding: 12px;">Tipo</th>
                         <th style="padding: 12px;">Gallinas</th>
+                        <th style="padding: 12px;">Gallinas alimentadas</th>
                         <th style="padding: 12px;">Bultos consumidos</th>
                         <th style="padding: 12px;">Stock restante</th>
                     </tr>
@@ -514,7 +550,8 @@
                             <td style="padding: 7px;">{{ registro.fecha|date:"d/m/Y" }}</td>
                             <td style="padding: 12px;">{{ registro.get_tipo_alimento_display|default:"—" }}</td>
                             <td style="padding: 12px;">{{ registro.poblacion_gallinas }}</td>
-                            <td style="padding: 12px;">{{ registro.bultos_consumidos|floatformat:"-2" }}</td>
+                            <td style="padding: 12px;">{{ registro.gallinas_alimentadas|default:"—" }}</td>
+                            <td style="padding: 12px;">{{ registro.bultos_consumidos|floatformat:"-2" }}{% if registro.es_consumo_anomalo %} <span class="consumo-anomalo" title="{{ registro.consumo_gramos_por_gallina }} g por gallina al día: fuera del rango habitual (80 a 130 g)">⚠️<span class="solo-lector"> Consumo fuera del rango habitual: {{ registro.consumo_gramos_por_gallina }} g por gallina al día</span></span>{% endif %}</td>
                             <td style="padding: 12px;">
                                 {% if registro.tipo_alimento %}
                                     {{ registro.stock_restante|floatformat:"-2" }} bultos
@@ -527,6 +564,15 @@
                 </tbody>
             </table>
         </div>
+        {% if hay_anomalos %}
+            <p class="nota-anomalo">⚠️ Consumo fuera del rango habitual de una gallina ponedora (80 a 130 g por gallina al día). Revisa los bultos y las gallinas de ese registro.</p>
+        {% endif %}
+        {% if registros.has_other_pages %}
+        {# Paginación compartida del proyecto (la misma de Ventas y Clientes); solo aparece con más de 20 registros #}
+        <div style="--radio: 14px; --suave: #7A5A3A; --sol: #F7C948;">
+            {% include 'paginacion.html' with pagina=registros rango=rango_paginas ancla='tabla-registros' %}
+        </div>
+        {% endif %}
     {% else %}
         <p style="color: #71806b; margin: 0;">
             🌱 Todavía no hay consumos registrados.

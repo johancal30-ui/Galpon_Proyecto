@@ -231,15 +231,15 @@
         <form method="post">
             {% csrf_token %}
             <div class="form-row">
-                <label>Categoría:</label>
+                <label for="{{ form.categoria.id_for_label }}">Categoría:</label>
                 {{ form.categoria }}
             </div>
             <div class="form-row">
-                <label>Descripción:</label>
+                <label for="{{ form.descripcion.id_for_label }}">Descripción:</label>
                 {{ form.descripcion }}
             </div>
             <div class="form-row">
-                <label>Monto:</label>
+                <label for="id_monto">Monto:</label>
                 <input type="text" name="monto" id="id_monto" class="form-control" value="{{ gasto.monto_form }}">
             </div>
             <div class="acciones-form">

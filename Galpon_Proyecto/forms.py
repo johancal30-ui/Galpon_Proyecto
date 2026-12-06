@@ -4,7 +4,7 @@ from django import forms
 from django.utils import timezone
 from .models import (
     CAMPOS_CLASIFICACION, HUEVOS_POR_CUBETA, Alimento, ClasificacionHuevo, GastoOperativo, Inventario,
-    RegistroConsumo, RegistroMortalidad, RegistroProduccion, RegistroVacunacion, Venta,
+    RegistroConsumo, RegistroMortalidad, RegistroProduccion, RegistroVacunacion, TipoCubeta, Venta,
 )
 
 
@@ -78,9 +78,10 @@ class RegistroProduccionForm(FechaRegistroForm):
 class RegistroConsumoForm(forms.ModelForm):
     class Meta:
         model = RegistroConsumo
-        fields = ['tipo_alimento', 'bultos_consumidos']
+        fields = ['tipo_alimento', 'bultos_consumidos', 'gallinas_alimentadas']
         widgets = {
             'tipo_alimento': forms.Select(attrs={'class': 'form-control'}),
+            'gallinas_alimentadas': forms.NumberInput(attrs={'class': 'form-control', 'min': '1', 'step': '1'}),
             'bultos_consumidos': forms.NumberInput(attrs={
                 'class': 'form-control',
                 'step': '0.01'
@@ -89,11 +90,15 @@ class RegistroConsumoForm(forms.ModelForm):
         labels = {
             'tipo_alimento': 'Tipo de alimento',
             'bultos_consumidos': 'Bultos de alimento gastados hoy',
+            'gallinas_alimentadas': 'Gallinas alimentadas',
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['tipo_alimento'].required = True
+        self.fields['gallinas_alimentadas'].required = True
+        self.fields['gallinas_alimentadas'].error_messages['required'] = (
+            'Indica a cuántas gallinas se les dio este alimento.')
 class FormularioConLote(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -122,14 +127,10 @@ class RegistroMortalidadForm(FormularioConLote):
             'cantidad': 'Número entero, mayor a cero, y no mayor al total de aves vivas del lote.',
         }
 
-    # ✅ CRITERIO 3
-    def clean_cliente(self):
-        cliente = self.cleaned_data.get('cliente')
-        if not cliente or not cliente.strip():
-            raise forms.ValidationError('El nombre del cliente es obligatorio.')
-        return cliente.strip()
-
-        # ✅ CRITERIO 4
+    # ✅ CRITERIO 4 (versión original de Jeffry). La fusión del commit 5259ab8 la dejó dentro de un
+    # "clean_cliente" (este formulario no tiene cliente) después de un return, y nunca se ejecutaba.
+    def clean_cantidad(self):
+        cantidad = self.cleaned_data.get('cantidad')
         lote = self.cleaned_data.get('lote')
 
         if cantidad is None or cantidad <= 0:
@@ -183,23 +184,29 @@ class PrecioCubetaField(forms.DecimalField):
 
 
 class VentaForm(FechaRegistroForm):
-    clasificacion = forms.ChoiceField(
-        label='Clasificación',
-        choices=[('', 'Selecciona una clasificación'), *ClasificacionHuevo.choices, ('sin_clasificar', 'Sin clasificar')],
-    )
+    # INTEGRACIÓN: la clasificación (A, AA, AAA, Jumbo) se elige con el tipo de cubeta,
+    # que trae el precio de la página de precios. El campo "clasificacion" de la venta
+    # se llena solo a partir del tipo (ver clasificacion_de_tipo), así nunca se contradicen.
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        if self.instance.pk and not self.instance.clasificacion:
-            self.initial['clasificacion'] = 'sin_clasificar'
+        self.fields['tipo'].empty_label = 'Elige el tipo...'
+        self.fields['tipo'].error_messages['required'] = 'Debes elegir la clasificación (tipo de cubeta).'
+        self.fields['tipo'].error_messages['invalid_choice'] = 'El tipo de cubeta elegido no es válido.'
 
-    def clean_clasificacion(self):
-        clasificacion = self.cleaned_data['clasificacion']
-        return '' if clasificacion == 'sin_clasificar' else clasificacion
+    def clean_tipo(self):
+        tipo = self.cleaned_data.get('tipo')
+        # Las ventas nuevas deben llevar una clasificación vigente (A, AA, AAA o Jumbo).
+        # Al editar una venta antigua se permite conservar su tipo original.
+        es_su_tipo_original = self.instance.pk and tipo and tipo.pk == self.instance.tipo_id
+        if tipo and not tipo.activo and not es_su_tipo_original:
+            vigentes = ', '.join(TipoCubeta.objects.filter(activo=True).values_list('nombre', flat=True))
+            raise forms.ValidationError(f'Elige una clasificación vigente: {vigentes}.')
+        return tipo
 
     class Meta:
         model = Venta
-        fields = ['fecha', 'cliente', 'clasificacion', 'cantidad_cubetas', 'precio_unitario']
+        fields = ['fecha', 'cliente', 'tipo', 'cantidad_cubetas', 'precio_unitario']
         widgets = {
             'cantidad_cubetas': forms.NumberInput(attrs={'class': 'form-control', 'min': '1'}),
             'precio_unitario': forms.TextInput(attrs={'class': 'form-control', 'inputmode': 'decimal'}),
@@ -207,6 +214,7 @@ class VentaForm(FechaRegistroForm):
         field_classes = {'precio_unitario': PrecioCubetaField}
         labels = {
             'cliente': 'Cliente',
+            'tipo': 'Clasificación (tipo de cubeta)',
             'cantidad_cubetas': 'Cantidad de cubetas',
             'precio_unitario': 'Precio por cubeta',
         }

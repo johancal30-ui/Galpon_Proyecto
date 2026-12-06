@@ -416,13 +416,15 @@
                         <td>{{ item.get_tipo_display }}</td>
                         <td>{{ item.cantidad_bultos }}</td>
                         <td>{{ item.kilos_por_bulto }}</td>
-                        <td>${{ item.costo_unit_form }}</td>
-                        <td>${{ item.costo_total_form }}</td>
+                        <td>{{ item.costo_unit_form }}</td>
+                        <td>{{ item.costo_total_form }}</td>
                         <td class="col-proveedor">{{ item.proveedor }}</td>
                         <td>
                             <div class="acciones">
                                 <a class="accion editar" href="{% url 'editar_alimento' item.id %}" title="Editar">📝</a>
-                                <a class="accion eliminar" href="{% url 'eliminar_alimento' item.id %}" title="Eliminar">🗑️</a>
+                                {% if user.is_superuser %}
+                                    <a class="accion eliminar" href="{% url 'eliminar_alimento' item.id %}" title="Eliminar">🗑️</a>
+                                {% endif %}
                             </div>
                         </td>
                     </tr>

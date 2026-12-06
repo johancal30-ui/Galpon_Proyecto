@@ -40,7 +40,7 @@ class RegistroConsumoAdmin(admin.ModelAdmin):
 @admin.register(Venta)
 class VentaAdmin(admin.ModelAdmin):
     list_display = ('fecha', 'cliente', 'cantidad_cubetas', 'total')
-    search_fields = ('cliente',)
+    search_fields = ('cliente__nombre',)   # 'cliente' (una relación) hacía fallar la búsqueda con error 500
     date_hierarchy = 'fecha'
 
 

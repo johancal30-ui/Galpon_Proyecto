@@ -153,6 +153,7 @@
                 <p><strong>Cubetas:</strong> {{ venta.cantidad_cubetas }}</p>
                 <p><strong>Clasificación:</strong> {{ venta.get_clasificacion_display|default:'Sin clasificar' }}</p>
                 <p><strong>Total:</strong> ${{ venta.total_form }}</p>
+                {% if pago %}<p><strong>Pago registrado con la venta:</strong> {{ pago_form }} (también se eliminará)</p>{% endif %}
             </div>
 
             <form method="post" class="acciones-form">

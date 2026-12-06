@@ -264,7 +264,7 @@
         <h3 id="clientes-registrados">Clientes registrados</h3>
 
         <form method="get" class="buscador">
-            <input type="text" name="q" value="{{ busqueda }}" placeholder="Buscar por nombre o teléfono...">
+            <input type="text" name="q" aria-label="Buscar cliente" value="{{ busqueda }}" placeholder="Buscar por nombre o teléfono...">
             <button class="btn" type="submit">Buscar</button>
             {% if busqueda %}
                 <a class="btn btn-gris" href="{% url 'registrar_cliente' %}#clientes-registrados">Limpiar</a>

@@ -1,3 +1,6 @@
+<!DOCTYPE html>
+<html lang="es">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 {% include "includes/accessibility.html" %}
 
 <style>
@@ -262,6 +265,9 @@
             font-size: 13px;
         }
     }
+/* Con <!DOCTYPE html> el navegador ya no aplica el margen de los formularios ni el interlineado de las tablas del modo antiguo: se conserva aquí para que la página se vea igual */
+form { margin-bottom: 1em; }
+.inventario-container table { line-height: normal; }
 </style>
 
 
@@ -323,18 +329,18 @@
             <h3>➕ Registrar gallinas en una etapa</h3>
             <form method="POST" action="{% url 'registrar_gallinas_etapa' %}">
                 {% csrf_token %}
-                <label>Nombre del grupo:</label>
-                <input type="text" name="nombre" placeholder="Ej: Lote A" required>
+                <label for="gal-nombre">Nombre del grupo:</label>
+                <input type="text" id="gal-nombre" name="nombre" placeholder="Ej: Lote A" required>
 
-                <label>Etapa:</label>
-                <select name="etapa" required>
+                <label for="gal-etapa">Etapa:</label>
+                <select id="gal-etapa" name="etapa" required>
                     {% for codigo, nombre in etapas %}
                         <option value="{{ codigo }}">{{ nombre }}</option>
                     {% endfor %}
                 </select>
 
-                <label>Cantidad de gallinas:</label>
-                <input type="number" name="cantidad" min="1" required>
+                <label for="gal-cantidad">Cantidad de gallinas:</label>
+                <input type="number" id="gal-cantidad" name="cantidad" min="1" required>
 
                 <button type="submit">💾 Registrar</button>
             </form>
@@ -344,8 +350,8 @@
             <h3>🔄 Mover grupo de etapa</h3>
             <form method="POST" action="{% url 'mover_lote_etapa' %}">
                 {% csrf_token %}
-                <label>Grupo:</label>
-                <select name="lote" required>
+                <label for="mov-lote">Grupo:</label>
+                <select id="mov-lote" name="lote" required>
                     {% for l in lotes %}
                         <option value="{{ l.pk }}">
                             {{ l.nombre }} — {{ l.aves_vivas }} aves
@@ -354,16 +360,16 @@
                     {% endfor %}
                 </select>
 
-                <label>Nueva etapa:</label>
-                <select name="etapa" required>
+                <label for="mov-etapa">Nueva etapa:</label>
+                <select id="mov-etapa" name="etapa" required>
                     <option value="">— Elige la etapa —</option>
                     {% for codigo, nombre in etapas %}
                         <option value="{{ codigo }}">{{ nombre }}</option>
                     {% endfor %}
                 </select>
 
-                <label>Cantidad a mover (opcional):</label>
-                <input type="number" name="cantidad" min="1" placeholder="Vacío = todo el grupo">
+                <label for="mov-cantidad">Cantidad a mover (opcional):</label>
+                <input type="number" id="mov-cantidad" name="cantidad" min="1" placeholder="Vacío = todo el grupo">
 
                 <button type="submit">🔄 Mover</button>
             </form>
@@ -379,15 +385,15 @@
             <form method="POST" id="form-inventario">
                 {% csrf_token %}
 
-                <label>Tipo de insumo:</label>
+                <label for="{{ form.tipo.id_for_label }}">Tipo de insumo:</label>
                 {{ form.tipo }}
                 {{ form.tipo.errors }}
 
-                <label>Stock actual:</label>
+                <label for="{{ form.stock_actual.id_for_label }}">Stock actual:</label>
                 {{ form.stock_actual }}
                 {{ form.stock_actual.errors }}
 
-                <label>Stock mínimo de alerta:</label>
+                <label for="{{ form.stock_minimo.id_for_label }}">Stock mínimo de alerta:</label>
                 {{ form.stock_minimo }}
                 {{ form.stock_minimo.errors }}
 

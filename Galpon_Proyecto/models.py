@@ -70,7 +70,6 @@ class TipoCubeta(models.Model):
 # PRODUCCIÓN POR TIPO DE CUBETA (JOHAN)
 # Cada registro diario tiene una fila por cada tipo de cubeta que se recogió ese día.
 NOMBRE_SIN_CLASIFICAR = 'Sin clasificar'
-HUEVOS_POR_CUBETA = 30
 
 
 class ProduccionTipo(models.Model):
@@ -154,12 +153,15 @@ class RegistroConsumo(models.Model):
         null=True, blank=True,
     )
     poblacion_gallinas = models.PositiveIntegerField(default=1000)
-
-    fecha = models.DateField(default=timezone.now)
-    poblacion_gallinas = models.PositiveIntegerField(default=1000)
     bultos_consumidos = models.DecimalField(max_digits=5, decimal_places=2)
     kilos_por_bulto = models.DecimalField(max_digits=5, decimal_places=2, default=40)
     stock_disponible = models.DecimalField(max_digits=6, decimal_places=2, default=50)
+    # Gallinas a las que se les dio este alimento. Los registros antiguos quedan vacíos
+    # (no se inventa el dato); en ellos el cálculo usa la población de la etapa.
+    gallinas_alimentadas = models.PositiveIntegerField(
+        null=True, blank=True,
+        help_text="Número de gallinas a las que se les suministró este alimento",
+    )
 
 # Rango estándar diario de gramos por gallina
     CONSUMO_MIN_G_AVE = 80.0
@@ -168,10 +170,11 @@ class RegistroConsumo(models.Model):
     @property
     def consumo_gramos_por_gallina(self):
         """Calcula el consumo diario en gramos por gallina (g/ave/día)"""
-        if self.poblacion_gallinas > 0 and self.bultos_consumidos:
+        gallinas = self.gallinas_alimentadas or self.poblacion_gallinas
+        if gallinas and gallinas > 0 and self.bultos_consumidos:
             total_kilos = float(self.bultos_consumidos) * float(self.kilos_por_bulto)
             total_gramos = total_kilos * 1000
-            return round(total_gramos / self.poblacion_gallinas, 2)
+            return round(total_gramos / gallinas, 2)
         return 0.0
 
     @property
@@ -200,6 +203,15 @@ class RegistroConsumo(models.Model):
                             f'Regístralas primero en Inventario.'
                     })
                 self.poblacion_gallinas = poblacion
+                if self.gallinas_alimentadas is None or self.gallinas_alimentadas <= 0:
+                    raise ValidationError({
+                        'gallinas_alimentadas': 'Indica a cuántas gallinas se les dio este alimento.'
+                    })
+                if self.gallinas_alimentadas > poblacion:
+                    raise ValidationError({
+                        'gallinas_alimentadas':
+                            f'En etapa {self.get_tipo_alimento_display()} solo hay {poblacion} gallinas vivas.'
+                    })
 
             disponible = stock_alimento(self.tipo_alimento, excluir_id=self.pk)
             if self.bultos_consumidos > disponible:
@@ -229,8 +241,16 @@ class Lote(models.Model):
             return f"{self.nombre} ({self.get_etapa_display()})"
         return self.nombre
 
+    @classmethod
+    def con_muertes(cls):
+        """Lotes con sus muertes ya sumadas en la misma consulta (evita una consulta por cada lote)."""
+        from django.db.models.functions import Coalesce
+        return cls.objects.annotate(muertes_sumadas=Coalesce(models.Sum('mortalidades__cantidad'), 0))
+
     @property
     def total_muertes(self):
+        if getattr(self, 'muertes_sumadas', None) is not None:
+            return self.muertes_sumadas
         return self.mortalidades.aggregate(total=models.Sum('cantidad'))['total'] or 0
 
     @property
@@ -267,6 +287,7 @@ class RegistroMortalidad(models.Model):
 class Venta(models.Model):
     fecha = models.DateField(default=timezone.localdate)
     cliente = models.ForeignKey('Cliente', on_delete=models.PROTECT, related_name='ventas')
+    tipo = models.ForeignKey('TipoCubeta', on_delete=models.PROTECT, related_name='ventas')
     cantidad_huevos = models.PositiveIntegerField()
     cantidad_cubetas = models.PositiveIntegerField()
     clasificacion = models.CharField(
@@ -501,4 +522,4 @@ def actualizar_inventario(sender, **kwargs):
 
 def poblacion_etapa(etapa):
     """Gallinas vivas en una etapa: suma de aves vivas de sus lotes."""
-    return sum(max(l.aves_vivas, 0) for l in Lote.objects.filter(etapa=etapa))
+    return sum(max(l.aves_vivas, 0) for l in Lote.con_muertes().filter(etapa=etapa))

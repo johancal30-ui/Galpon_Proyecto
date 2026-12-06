@@ -161,25 +161,25 @@
             {% endif %}
 
             <div class="campo">
-                <label>Lote:</label>
+                <label for="{{ form.lote.id_for_label }}">Lote:</label>
                 {{ form.lote }}
                 {% if form.lote.errors %}<div class="error">{{ form.lote.errors.0 }}</div>{% endif %}
             </div>
             
             <div class="campo">
-                <label>Fecha de Aplicación:</label>
+                <label for="{{ form.fecha_aplicacion.id_for_label }}">Fecha de Aplicación:</label>
                 {{ form.fecha_aplicacion }}
                 {% if form.fecha_aplicacion.errors %}<div class="error">{{ form.fecha_aplicacion.errors.0 }}</div>{% endif %}
             </div>
 
             <div class="campo">
-                <label>Vacuna Aplicada:</label>
+                <label for="{{ form.vacuna.id_for_label }}">Vacuna Aplicada:</label>
                 {{ form.vacuna }}
                 {% if form.vacuna.errors %}<div class="error">{{ form.vacuna.errors.0 }}</div>{% endif %}
             </div>
 
             <div class="campo">
-                <label>Gallinas Vacunadas:</label>
+                <label for="{{ form.gallinas_vacunadas.id_for_label }}">Gallinas Vacunadas:</label>
                 {{ form.gallinas_vacunadas }}
                 {% if form.gallinas_vacunadas.errors %}<div class="error">{{ form.gallinas_vacunadas.errors.0 }}</div>{% endif %}
             </div>
@@ -190,7 +190,7 @@
                     <label for="id_requiere_refuerzo">Esta vacuna requiere refuerzo posterior</label>
                 </div>
                 <div class="campo" style="margin-top: 15px; margin-bottom: 0;">
-                    <label>Días de espera para el refuerzo:</label>
+                    <label for="{{ form.dias_para_refuerzo.id_for_label }}">Días de espera para el refuerzo:</label>
                     {{ form.dias_para_refuerzo }}
                 </div>
             </div>
