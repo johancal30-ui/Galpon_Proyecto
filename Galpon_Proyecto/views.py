@@ -1,5 +1,3 @@
-from copy import copy
-from django.forms import Select
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test 
@@ -11,7 +9,7 @@ from .models import ProduccionTipo, NOMBRE_SIN_CLASIFICAR, recalcular_tipos, act
 from django.utils import timezone
 from datetime import date
 from datetime import datetime
-from .models import (RegistroProduccion, RegistroConsumo, RegistroMortalidad,Venta, Alimento, Inventario, AlertaStock, GastoOperativo, stock_alimento, Lote, poblacion_etapa)
+from .models import (RegistroProduccion, RegistroConsumo, RegistroMortalidad,Venta, Alimento, Inventario, AlertaStock, GastoOperativo)
 from .forms import (RegistroConsumoForm, RegistroMortalidadForm,VentaForm, AlimentoForm, InventarioForm,AgregarBultosForm, GastoOperativoForm)
 from django.db import transaction#creado por johan para descargar reporte excel:
 from datetime import date
@@ -28,14 +26,14 @@ from .forms import RegistroVacunacionForm
 
 from datetime import datetime
 from django.db.models import Sum
-from .forms import RegistroProduccionForm
-from .models import HUEVOS_POR_CUBETA
-from .stock_huevos import bloquear_stock_huevos, clasificacion_sin_stock, stock_huevos,guardar_venta, leer_pago
 from django.core.paginator import Paginator
 
 # PRODUCCIÓN (JOHAN)
 
 # PRODUCCIÓN (JOHAN)
+from .models import Alimento, Lote, stock_alimento, poblacion_etapa
+
+
 class StockInsuficiente(Exception):
     """Se usa para cancelar un cambio que dejaría el stock en negativo."""
     pass
@@ -496,16 +494,12 @@ def tipos_para_vender(venta=None):
 
 @login_required
 def registrar_venta(request):
-    hoy = timezone.localdate()
+    form = VentaForm()
     error_manual = None
     tipos_venta = tipos_para_vender()
-    form = VentaForm()   # <- agrega esta línea
 
     if request.method == 'POST':
-        with transaction.atomic():
-            bloquear_stock_huevos()
-            form = VentaForm(request.POST)
-            pago_texto = request.POST.get('pago_ahora', '').strip()
+        form = VentaForm(request.POST)
 
         cliente_id = request.POST.get('cliente', '').strip()
         cliente_obj = Cliente.objects.filter(pk=cliente_id).first() if cliente_id.isdigit() else None
@@ -605,7 +599,7 @@ def registrar_venta(request):
                         cliente=cliente_obj,
                         fecha=fecha_venta,
                         monto=pago,
-                        nota='Pago al momento de la venta',
+                        nota=f'Pago al momento de la venta del {fecha_venta:%d/%m/%Y}',
                         registrado_por=request.user,
                     )
 
@@ -625,67 +619,38 @@ def registrar_venta(request):
     total_producido = RegistroProduccion.objects.aggregate(
         total=Sum('cantidad_cubetas')
     )['total'] or 0
-
     total_vendido = Venta.objects.aggregate(
         total=Sum('cantidad_cubetas')
     )['total'] or 0
-
     stock_disponible = total_producido - total_vendido
 
-    # Calcular ingresos del día
+    hoy = timezone.localdate()
     ingresos_hoy = Venta.objects.filter(fecha=hoy).aggregate(
         total=Sum('total')
     )['total'] or 0
 
-    # Calcular lo cobrado hoy
+    # Lo cobrado hoy (abonos del día)
     cobrado_hoy = Abono.objects.filter(fecha=hoy).aggregate(
         total=Sum('monto')
     )['total'] or 0
 
-    # Calcular cuentas pendientes de cobro
-    vendido_x_cliente = dict(
-        Venta.objects.order_by().values_list('cliente').annotate(
-            t=Sum('total')
-        )
-    )
-
-    abonado_x_cliente = dict(
-        Abono.objects.order_by().values_list('cliente').annotate(
-            t=Sum('monto')
-        )
-    )
-
-    por_cobrar = sum(
-        max(t - abonado_x_cliente.get(c, 0), 0)
-        for c, t in vendido_x_cliente.items()
-    )
-
-    # Consultar ventas y paginación
-    ventas_qs = Venta.objects.select_related(
-        'cliente'
-    ).order_by('-fecha', '-id')
+    # Por cobrar: lo que deben los clientes que tienen deuda
+    vendido_x_cliente = dict(Venta.objects.order_by().values_list('cliente').annotate(t=Sum('total')))
+    abonado_x_cliente = dict(Abono.objects.order_by().values_list('cliente').annotate(t=Sum('monto')))
+    por_cobrar = sum(max(t - abonado_x_cliente.get(c, 0), 0) for c, t in vendido_x_cliente.items())
 
     ventas_qs = Venta.objects.select_related('cliente', 'tipo').order_by('-fecha', '-id')
     paginator = Paginator(ventas_qs, 5)
     ventas = paginator.get_page(request.GET.get('page'))
+    rango_paginas = paginator.get_elided_page_range(ventas.number, on_each_side=1, on_ends=1)
 
-    rango_paginas = paginator.get_elided_page_range(
-        ventas.number,
-        on_each_side=1,
-        on_ends=1
-    )
-
-    # Formatear valores
-    ingresos_hoy = formato_cop(ingresos_hoy)
-
+    ingresos_hoy = f"{int(ingresos_hoy):,}".replace(",", ".")
     for v in ventas:
-        v.total_form = formato_cop(v.total)
-        v.precio_form = formato_cop(v.precio_unitario)
+        v.total_form = f"{int(v.total):,}".replace(",", ".")
+        v.precio_form = f"{int(v.precio_unitario):,}".replace(",", ".")
 
-    # Mostrar plantilla
     return render(request, 'venta.html', {
         'form': form,
-        'hoy': hoy,
         'ventas': ventas,
         'error_manual': error_manual,
         'stock_disponible': stock_disponible,
@@ -699,7 +664,6 @@ def registrar_venta(request):
         'clientes': Cliente.objects.all(),
         'rango_paginas': rango_paginas,
     })
-
 
 @login_required
 def editar_venta(request, pk):
@@ -720,15 +684,15 @@ def editar_venta(request, pk):
         precio_float = None
         fecha_venta = None
 
-        # Validar cliente (esta línea se perdió en el merge; es la que le faltaba al elif)
+        #validar cliente
         if cliente_obj is None:
             error_manual = "Debes seleccionar un cliente de la lista."
 
-        # Validar tipo de cubeta
+        #validar tipo de cubeta
         elif tipo_obj is None:
             error_manual = "Debes elegir el tipo de cubeta."
 
-        # Validar cantidad
+        #validar cantidad
         if error_manual is None:
             try:
                 cantidad_int = int(cantidad)
@@ -737,7 +701,7 @@ def editar_venta(request, pk):
             except (ValueError, TypeError):
                 error_manual = "La cantidad debe ser un número entero."
 
-        # Validar precio
+        #Validar precio
         if error_manual is None:
             try:
                 precio_limpio = str(precio).replace(".", "").replace(",", ".")
@@ -747,7 +711,7 @@ def editar_venta(request, pk):
             except (ValueError, TypeError):
                 error_manual = "El precio debe ser un número válido."
 
-        # Validar fecha
+        # fecha
         if error_manual is None:
             if not fecha_texto:
                 error_manual = "La fecha de la venta es obligatoria."
@@ -759,7 +723,7 @@ def editar_venta(request, pk):
                 except ValueError:
                     error_manual = "La fecha de la venta no es válida."
 
-        # Verificar stock del tipo elegido
+        # Verificar stock del tipo elegido (para su propio tipo ya cuenta lo que esta venta tenía)
         if error_manual is None:
             stock_del_tipo = next(x['stock'] for x in tipos_venta if x['tipo'].id == tipo_obj.id)
             if cantidad_int > stock_del_tipo:
@@ -775,24 +739,21 @@ def editar_venta(request, pk):
             venta.cantidad_huevos = cantidad_int * 30
             venta.total = cantidad_int * precio_float
             venta.fecha = fecha_venta
-            venta.save()
+            venta.save() 
             messages.success(request, 'Venta actualizada correctamente.')
             return redirect('registrar_venta')
 
-        return render(request, 'venta.html', {
-        'form': form,
-        'ventas': ventas,
-        'error_manual': error_manual,
-        'stock_disponible': stock_disponible,
-        'tipos_venta': tipos_venta,
-        'tipo_elegido': request.POST.get('tipo', ''),
-        'ingresos_hoy': ingresos_hoy,
-        'cobrado_hoy': formato_cop(cobrado_hoy),
-        'por_cobrar': formato_cop(por_cobrar),
-        'hay_por_cobrar': por_cobrar > 0,
-        'hoy': timezone.localdate(),
+    # Este bloque se ejecuta si es GET 
+    clientes = Cliente.objects.all()
+
+    return render(request, 'venta_editar.html', {
+        'venta': venta,
         'clientes': Cliente.objects.all(),
-        'rango_paginas': rango_paginas,
+        'hoy': timezone.localdate(),
+        'error_manual': error_manual,
+        'clientes':clientes,
+        'tipos_venta': tipos_venta,
+        'tipo_elegido': request.POST.get('tipo') or str(venta.tipo_id),
     })
 
 @login_required
@@ -800,13 +761,12 @@ def editar_venta(request, pk):
 def eliminar_venta(request, pk):
     venta = get_object_or_404(Venta, pk=pk)
     if request.method == 'POST':
-        with transaction.atomic():
-            bloquear_stock_huevos()
-            get_object_or_404(Venta, pk=pk).delete()
+        venta.delete()
         messages.success(request, 'Venta eliminada.')
         return redirect('registrar_venta')
 
     venta.total_form = f"{int(venta.total):,}".replace(",", ".")
+
     return render(request, 'venta_eliminar.html', {'venta': venta})
 
 
@@ -878,7 +838,7 @@ def registrar_alimento(request):
                 except (ValueError, TypeError):
                     error_manual = "El costo debe ser un número válido."
 
-               # Validar proveedor
+        # Validar proveedor
         if error_manual is None and not proveedor:
             error_manual = "El nombre del proveedor es obligatorio."
 
@@ -893,8 +853,9 @@ def registrar_alimento(request):
                 registrado_por=request.user,
             )
             alimento.save()
-            messages.success(request, f'Ingreso registrado. Costo total: {formato_cop(alimento.costo_total)}')
+            messages.success(request, f'Ingreso registrado. Costo total: ${alimento.costo_total}')
             return redirect('registrar_alimento')
+
     # Calcular el stock por tipo (suma de todos los registros)
     stock_por_tipo = []
     for codigo, nombre in Alimento.TIPOS:
@@ -1165,14 +1126,6 @@ def agregar_bultos(request):
 
 
 # GASTOS OPERATIVOS ANDRES
-
-def formato_numero(valor):
-    if valor is None:
-        return "0"
-    try:
-        return "{:,.0f}".format(float(valor)).replace(",", ".")
-    except (ValueError, TypeError):
-        return "0"
 
 @login_required
 def registrar_gasto(request):
@@ -1760,6 +1713,7 @@ def eliminar_abono(request, pk):
         'deuda_despues': deuda_despues,
     })
 
+
 @login_required
 def registrar_gallinas_etapa(request):
     if request.method == 'POST':
@@ -1833,3 +1787,12 @@ def mover_lote_etapa(request):
 
     messages.success(request, f'Se movieron {mover} gallinas de "{lote.nombre}" a {nombre_etapa}.')
     return redirect('inventario')
+
+
+def formato_numero(valor):
+    if valor is None:
+        return "0"
+    try:
+        return "{:,.0f}".format(float(valor)).replace(",", ".")
+    except (ValueError, TypeError):
+        return "0"

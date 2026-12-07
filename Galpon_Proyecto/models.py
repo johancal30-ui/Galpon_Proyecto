@@ -2,30 +2,11 @@ from django.db import models
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.contrib.auth.models import User
-from django.db.models import Q
-from decimal import Decimal
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.db.models.signals import post_save, post_delete
 from django.dispatch import receiver
+from decimal import Decimal
 
-HUEVOS_POR_CUBETA = 30
-
-
-class ClasificacionHuevo(models.TextChoices):
-    A = 'A', 'A'
-    AA = 'AA', 'AA'
-    AAA = 'AAA', 'AAA'
-    JUMBO = 'Jumbo', 'Jumbo'
-
-
-CAMPOS_CLASIFICACION = {
-    clasificacion: f'huevos_{clasificacion.lower()}'
-    for clasificacion in ClasificacionHuevo
-}
-
-
-class ControlStockHuevos(models.Model):
-    """Fila compartida para serializar movimientos de producción y ventas."""
 
 # REGISTRO DE PRODUCCIÓN (JOHAN)
 
@@ -34,22 +15,11 @@ class RegistroProduccion(models.Model):
     cantidad_huevos = models.PositiveIntegerField()
     cantidad_cubetas = models.PositiveIntegerField()
     cantidad_huevos_rotos = models.PositiveIntegerField(default=0)
-    huevos_a = models.PositiveIntegerField('A', default=0, blank=True)
-    huevos_aa = models.PositiveIntegerField('AA', default=0, blank=True)
-    huevos_aaa = models.PositiveIntegerField('AAA', default=0, blank=True)
-    huevos_jumbo = models.PositiveIntegerField('Jumbo', default=0, blank=True)
     creado_en = models.DateTimeField(auto_now_add=True)
     actualizado_en = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ['-fecha']
-
-    @property
-    def cubetas_y_sobrantes(self):
-        return [
-            divmod(getattr(self, campo), HUEVOS_POR_CUBETA)
-            for campo in CAMPOS_CLASIFICACION.values()
-        ]
 
     def __str__(self):
         return f"Registro {self.fecha} - {self.cantidad_huevos} huevos / {self.cantidad_cubetas} cubetas"
@@ -144,8 +114,8 @@ def sobrantes_antes(tipo, fecha, registro_id=None):
 class RegistroConsumo(models.Model):
     fecha = models.DateField(default=timezone.now)
     tipo_alimento = models.CharField(
-        max_length=20,
-        choices=[
+    max_length=20,
+    choices=[
             ('iniciador', 'Iniciador'),
             ('engorde', 'Engorde'),
             ('finalizador', 'Finalizador'),
@@ -153,9 +123,6 @@ class RegistroConsumo(models.Model):
         ],
         null=True, blank=True,
     )
-    poblacion_gallinas = models.PositiveIntegerField(default=1000)
-
-    fecha = models.DateField(default=timezone.now)
     poblacion_gallinas = models.PositiveIntegerField(default=1000)
     bultos_consumidos = models.DecimalField(max_digits=5, decimal_places=2)
     kilos_por_bulto = models.DecimalField(max_digits=5, decimal_places=2, default=40)
@@ -209,6 +176,8 @@ class RegistroConsumo(models.Model):
                         f'{self.get_tipo_alimento_display()}.'
                 })
             self.stock_disponible = disponible
+        
+
 #(JEFFRY)
 
 class Lote(models.Model):
@@ -228,7 +197,6 @@ class Lote(models.Model):
         if self.etapa:
             return f"{self.nombre} ({self.get_etapa_display()})"
         return self.nombre
-
     @property
     def total_muertes(self):
         return self.mortalidades.aggregate(total=models.Sum('cantidad'))['total'] or 0
@@ -236,7 +204,7 @@ class Lote(models.Model):
     @property
     def aves_vivas(self):
         return self.cantidad_inicial - self.total_muertes
-
+    
 # REGISTRO DE MORTALIDAD (JEFFRY)
 class RegistroMortalidad(models.Model):
     CAUSAS = [
@@ -270,9 +238,6 @@ class Venta(models.Model):
     tipo = models.ForeignKey('TipoCubeta', on_delete=models.PROTECT, related_name='ventas')
     cantidad_huevos = models.PositiveIntegerField()
     cantidad_cubetas = models.PositiveIntegerField()
-    clasificacion = models.CharField(
-        max_length=5, choices=ClasificacionHuevo.choices, blank=True, default='',
-    )
     precio_unitario = models.DecimalField(max_digits=10, decimal_places=2, help_text="Precio por cubeta")
     total = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     registrado_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
@@ -472,6 +437,7 @@ class RegistroVacunacion(models.Model):
             from datetime import timedelta
             return self.fecha_aplicacion + timedelta(days=self.dias_para_refuerzo)
         return None
+
 
 def stock_alimento(tipo, excluir_id=None):
     """Bultos disponibles de un tipo: ingresados - consumidos."""
