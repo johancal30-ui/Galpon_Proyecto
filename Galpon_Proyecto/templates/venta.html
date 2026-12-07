@@ -251,6 +251,12 @@
             </ul>
         {% endif %}
 
+        {% if error_manual %}
+            <ul class="messages">
+                <li class="error">{{ error_manual }}</li>
+            </ul>
+        {% endif %}
+
         <div class="kpis">
             <div class="kpi">
                 <p>Stock disponible</p>
@@ -294,6 +300,13 @@
         {% endif %}
 
             {% include 'cliente_combo.html' with cliente_inicial_id='' %}
+
+            <div class="form-row">
+                <label for="fecha">Fecha de la venta:</label>
+                <input type="date" id="fecha" name="fecha" max="{{ hoy|date:'Y-m-d' }}"
+                       value="{% if request.POST.fecha %}{{ request.POST.fecha }}{% else %}{{ hoy|date:'Y-m-d' }}{% endif %}" required>
+            </div>
+
             <div class="form-row">
                 <label for="tipo">Tipo de cubeta:</label>
                 <select id="tipo" name="tipo" required>
