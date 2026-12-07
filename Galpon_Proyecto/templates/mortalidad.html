@@ -117,6 +117,18 @@
         }
         .tarjeta-stat .numero.alert { color: var(--rojo); }
         .tarjeta-stat .numero.ok { color: var(--verde); }
+
+        .edicion-lotes { margin-bottom: 30px; text-align: left; }
+        .edicion-lotes h2 { margin-top: 0; }
+        .edicion-lotes details + details { margin-top: 12px; }
+        .edicion-lotes summary { cursor: pointer; font-weight: 700; }
+        .edicion-lotes form { display: grid; justify-items: start; gap: 10px; margin-top: 12px; }
+        .edicion-lotes input {
+            width: 12rem; padding: 8px 12px; border: 2px solid var(--borde);
+            border-radius: 8px; color: var(--tinta);
+        }
+        .edicion-lotes button { border: 0; cursor: pointer; }
+        .edicion-lotes .errorlist { margin: 0; color: var(--rojo); }
         
         /* Tarjeta destacada para el inventario global */
         .tarjeta-inventario {
@@ -278,6 +290,23 @@
             <p class="numero ok">{{ lotes_afectados|default:0 }}</p>
         </div>
     </div>
+
+    <section class="tarjeta-stat edicion-lotes" aria-labelledby="titulo-cantidad-inicial">
+        <h2 id="titulo-cantidad-inicial">Cantidad inicial de gallinas</h2>
+        <p>Corrige la cantidad con la que ingresó cada lote. Las bajas registradas se descuentan para calcular las aves vivas.</p>
+        {% for form_lote in formularios_lotes %}
+            <details {% if form_lote.is_bound %}open{% endif %}>
+                <summary>Editar cantidad inicial de {{ form_lote.instance.nombre }}</summary>
+                <form method="post" action="{% url 'editar_cantidad_inicial' form_lote.instance.pk %}">
+                    {% csrf_token %}
+                    {{ form_lote.cantidad_inicial.as_field_group }}
+                    <button type="submit" class="btn-registrar">Guardar cantidad inicial</button>
+                </form>
+            </details>
+        {% empty %}
+            <p>No hay lotes registrados.</p>
+        {% endfor %}
+    </section>
 
     {% if registros %}
     <div class="tabla-contenedor" id="tabla-registros">
