@@ -47,7 +47,7 @@
             transition: all 0.2s;
         }
         .btn-volver:hover { background: var(--tinta); color: var(--fondo); }
-        
+
         .cabecera { margin-bottom: 30px; }
         .titulo h1 {
             font-family: Rockwell, "Roboto Slab", Georgia, serif;
@@ -76,14 +76,14 @@
             font-family: inherit; font-size: 1rem; color: var(--tinta); background: var(--fondo); outline: none;
         }
         input[type="date"]:focus { border-color: var(--naranja-fuerte); }
-        
+
         .btn-generar {
             background: var(--naranja-fuerte); color: white; border: none; padding: 12px 25px;
             font-size: 1rem; font-weight: 800; border-radius: 30px; cursor: pointer;
             box-shadow: 0 4px 10px rgba(232, 137, 43, 0.4); transition: all 0.2s;
         }
         .btn-generar:hover { transform: translateY(-2px); }
-        
+
         .error-alerta {
             background: #fce4e4; color: var(--rojo); padding: 15px; border-radius: 10px;
             font-weight: 700; margin-bottom: 20px; border-left: 5px solid var(--rojo);
@@ -104,15 +104,15 @@
             margin: 0 0 10px 0; font-size: 0.95rem; color: var(--suave); text-transform: uppercase;
         }
         .tarjeta-stat .numero { font-size: 2rem; font-weight: 800; margin: 0; color: var(--tinta); }
-        
+
         /* CLASES PARA EL COLOR DEL TEXTO (ARREGLA EL ERROR) */
         .numero.negativo, .texto-perdida { color: var(--rojo); }
         .numero.positivo, .texto-rentable { color: var(--verde); }
-        
+
         .tarjeta-balance { background: var(--tarjeta); border-color: var(--naranja-fuerte); }
-        
+
         .mensaje-rentabilidad {
-            margin-top: 10px; 
+            margin-top: 10px;
             font-weight: 800;
             font-size: 1.1rem;
             letter-spacing: 1px;
@@ -130,7 +130,7 @@
         }
         td { padding: 16px; border-bottom: 1px solid var(--borde); }
         tr:last-child td { border-bottom: none; }
-        
+
         /* Botones de Exportar */
         .acciones-exportar {
             display: flex;
@@ -158,23 +158,23 @@
 
 <div class="contenedor-principal">
     <a href="{% url 'accounts:home' %}" class="btn-volver">← Volver al inicio</a>
-    
+
     <div class="cabecera">
         <div class="titulo">
             <h1>📊 Reporte de Rentabilidad</h1>
-            <p>Balance de costos de insumos vs. ingresos por producción</p>
+            <p>Ventas menos compras de alimento y gastos operativos del período, en pesos colombianos (COP).</p>
         </div>
     </div>
 
     <!-- Filtros -->
     <form method="get" class="filtros-tarjeta">
         <div class="campo">
-            <label for="rent-inicio">Fecha Inicial:</label>
-            <input type="date" id="rent-inicio" name="fecha_inicio" value="{{ fecha_inicio }}" required>
+            <label>Fecha Inicial:</label>
+            <input type="date" name="fecha_inicio" value="{{ fecha_inicio }}" required>
         </div>
         <div class="campo">
-            <label for="rent-fin">Fecha Final:</label>
-            <input type="date" id="rent-fin" name="fecha_fin" value="{{ fecha_fin }}" required>
+            <label>Fecha Final:</label>
+            <input type="date" name="fecha_fin" value="{{ fecha_fin }}" required>
         </div>
         <button type="submit" class="btn-generar">Generar Reporte</button>
     </form>
@@ -189,7 +189,7 @@
         <!-- Resumen Financiero -->
         <div class="resumen-grid">
             <div class="tarjeta-stat">
-                <h3>Total Insumos</h3>
+                <h3>Total de costos y gastos</h3>
                 <p class="numero negativo">-${{ total_insumos }}</p>
             </div>
             <div class="tarjeta-stat">
@@ -203,7 +203,7 @@
                     ${{ margen }}
                 </p>
                 <p class="mensaje-rentabilidad {% if es_rentable %}texto-rentable{% else %}texto-perdida{% endif %}">
-                    {% if es_rentable %}✅ RENTABLE{% else %}❌ PÉRDIDAS{% endif %}
+                    {% if equilibrio %}PUNTO DE EQUILIBRIO{% elif es_rentable %}✅ RENTABLE{% else %}❌ PÉRDIDAS{% endif %}
                 </p>
             </div>
         </div>
@@ -221,41 +221,47 @@
                 </thead>
                 <tbody>
                     <tr>
-                        <td><strong>Producción de Huevos</strong></td>
-                        <td>{{ produccion_huevos }} huevos recolectados</td>
+                        <td><strong><a href="{% url 'registrar_produccion' %}">Producción de huevos</a></strong></td>
+                        <td>{{ produccion_huevos }} huevos recolectados, {{ huevos_rotos }} rotos y {{ cubetas_producidas }} cubetas</td>
                         <td>—</td>
                     </tr>
                     <tr>
-                        <td><strong>Vacunación</strong></td>
-                        <td>{{ dosis_vacunas }} dosis aplicadas</td>
-                        <td>Incluido en Gastos</td>
+                        <td><strong><a href="{% url 'registrar_consumo' %}">Consumo de alimento</a></strong></td>
+                        <td>{{ bultos_consumidos }} bultos consumidos</td>
+                        <td>—</td>
                     </tr>
                     <tr>
-                        <td><strong>Costo de Alimento</strong></td>
-                        <td>Compra de bultos</td>
+                        <td><strong><a href="{% url 'vacunacion_lista' %}">Vacunación</a></strong></td>
+                        <td>{{ dosis_vacunas }} dosis aplicadas</td>
+                        <td>Según los gastos registrados</td>
+                    </tr>
+                    <tr>
+                        <td><strong><a href="{% url 'registrar_alimento' %}">Compras de alimento</a></strong></td>
+                        <td>{{ bultos_comprados }} bultos comprados</td>
                         <td style="color: var(--rojo);">-${{ costo_alimento }}</td>
                     </tr>
                     <tr>
-                        <td><strong>Gastos Operativos</strong></td>
+                        <td><strong><a href="{% url 'registrar_gasto' %}">Gastos operativos</a></strong></td>
                         <td>Servicios, transporte, etc.</td>
                         <td style="color: var(--rojo);">-${{ costo_gastos }}</td>
                     </tr>
                     <tr style="background: var(--fondo); font-weight: bold;">
-                        <td colspan="2">TOTAL INSUMOS</td>
+                        <td colspan="2">TOTAL DE COSTOS Y GASTOS</td>
                         <td style="color: var(--rojo);">-${{ total_insumos }}</td>
                     </tr>
                     <tr style="background: var(--fondo); font-weight: bold;">
-                        <td colspan="2">TOTAL INGRESOS (VENTAS)</td>
+                        <td colspan="2"><a href="{% url 'registrar_venta' %}">TOTAL INGRESOS (VENTAS)</a></td>
                         <td style="color: var(--verde);">+${{ ingresos_ventas }}</td>
                     </tr>
                 </tbody>
             </table>
         </div>
 
-        <!-- Exportación -->
+        {% if anio_excel %}
         <div class="acciones-exportar">
-            <a href="#" class="btn-exportar" onclick="alert('Función de PDF en desarrollo. Requiere librería externa.'); return false;">📄 Exportar PDF</a>
-            </div>
+            <a href="{% url 'descargar_reporte_excel' %}?anio={{ anio_excel|stringformat:'d' }}" class="btn-exportar">Descargar Excel anual {{ anio_excel|stringformat:'d' }}</a>
+        </div>
+        {% endif %}
     {% endif %}
 
 </div>

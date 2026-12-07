@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Registrar Vacunación - Galpón Proyecto</title>
     <style>
         :root {
@@ -12,194 +12,252 @@
             --tinta: #3B2412;
             --suave: #7A5A3A;
             --fondo: #FFF6E3;
-            --blanco: #FFFFFF;
+            --tarjeta: #FFEEDB;
+            --tarjeta-hover: #FFE3C2;
             --borde: #F0C48A;
-            --rojo: #C0392B;
+            --cresta: #C0392B;
+            --cresta-claro: #FBE3DF;
+            --exito-claro: #FFF1C2;
+            --radio: 14px;
+            --sombra: 0 10px 28px rgba(150, 90, 30, 0.15);
         }
         * { box-sizing: border-box; }
         body {
             margin: 0;
-            font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-            /* Degradado de fondo igual a los ejemplos */
-            background: linear-gradient(180deg, var(--sol) 0%, var(--naranja) 100%);
-            min-height: 100vh;
             padding: 40px 20px;
+            min-height: 100vh;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
             color: var(--tinta);
+            line-height: 1.5;
+            background: linear-gradient(180deg, var(--sol) 0, var(--naranja) 220px, var(--fondo) 220px);
+            background-attachment: scroll;
         }
-        .contenedor-principal {
-            max-width: 700px;
-            margin: 0 auto;
-            background: var(--fondo); /* Crema */
-            border-radius: 24px; /* Bordes bien redondeados */
-            box-shadow: 0 10px 30px rgba(139, 84, 20, 0.15);
-            padding: 40px;
-        }
-        .btn-volver {
-            display: inline-block;
-            color: var(--tinta);
-            text-decoration: none;
-            font-weight: 700;
-            border: 2px solid var(--tinta);
-            padding: 8px 20px;
-            border-radius: 30px; /* Botón circular */
-            margin-bottom: 20px;
-            transition: all 0.2s;
-        }
-        .btn-volver:hover {
-            background: var(--tinta);
-            color: var(--fondo);
-        }
-        .titulo {
-            text-align: center;
-            margin-bottom: 30px;
-            border-bottom: 2px solid var(--borde);
-            padding-bottom: 20px;
-        }
-        .titulo h1 {
-            font-family: Rockwell, "Roboto Slab", Georgia, serif;
-            font-size: 2rem;
-            margin: 0;
-            color: var(--tinta);
-        }
-        .formulario-tarjeta {
-            background: var(--blanco);
-            padding: 30px;
-            border-radius: 16px;
+        .container {
+            max-width: 900px;
+            margin: auto;
+            background: var(--tarjeta);
             border: 2px solid var(--borde);
+            border-radius: var(--radio);
+            box-shadow: var(--sombra);
+            padding: 36px;
         }
-        .campo { margin-bottom: 22px; }
-        label {
-            display: block;
-            font-weight: 700;
-            margin-bottom: 8px;
+        h1 {
+            font-family: Rockwell, "Roboto Slab", Georgia, serif;
+            text-align: center;
+            font-size: 1.8rem;
+            margin: 20px 0 8px;
             color: var(--tinta);
         }
-        input[type="text"], input[type="number"], input[type="date"], select {
+        h1::after {
+            content: "";
+            display: block;
+            width: 70px; height: 4px;
+            margin: 14px auto 0;
+            border-radius: 99px;
+            background: linear-gradient(90deg, var(--sol), var(--naranja-fuerte));
+        }
+        h3 {
+            font-family: Rockwell, "Roboto Slab", Georgia, serif;
+            margin: 36px 0 6px;
+            font-size: 1.4rem;
+            display: flex; align-items: center; gap: 8px;
+        }
+        h3::before {
+            content: ""; width: 5px; height: 20px;
+            border-radius: 99px; background: var(--naranja-fuerte);
+        }
+        p { color: var(--suave); }
+        .ayuda { margin: 8px 0 0; font-size: .92rem; font-weight: 600; color: var(--suave); }
+
+        .encabezado { text-align: center; margin: 20px 0 4px; }
+        .encabezado h1 { margin: 0 0 8px; }
+        .encabezado p { margin: 0; }
+
+        .volver {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 8px 18px;
+            background: #FFFAF2;
+            color: var(--tinta);
+            font-weight: 700; font-size: 1rem;
+            text-decoration: none;
+            border: 2px solid var(--borde);
+            border-radius: 20px;
+            transition: all .2s ease;
+        }
+        .volver:hover { background: var(--sol); border-color: var(--naranja); transform: translateY(-2px); }
+
+        .messages { list-style: none; padding: 0; margin: 16px 0; }
+        .messages li { padding: 12px 16px; border-radius: 10px; margin-bottom: 8px; font-weight: 600; font-size: 1rem; border-left: 5px solid; }
+        .messages .success { background: var(--exito-claro); color: #6B4A00; border-color: var(--naranja-fuerte); }
+        .messages .error { background: var(--cresta-claro); color: #7A1F14; border-color: var(--cresta); }
+        .messages .warning { background: #FFE9B8; color: #6B4A00; border-color: var(--sol); }
+        .messages .info { background: #FFFAF2; color: var(--tinta); border-color: var(--borde); }
+        .error-campo { background: var(--cresta-claro); color: #7A1F14; padding: 10px 14px; border-radius: 10px; margin: 8px 0 0; font-size: .98rem; font-weight: 600; border-left: 5px solid var(--cresta); }
+        .error-campo ul { margin: 0; padding-left: 18px; }
+
+        form {
+            margin: 24px 0 8px;
+            padding: 24px;
+            background: #FFFAF2;
+            border: 2px solid var(--borde);
+            border-radius: var(--radio);
+        }
+        label { display: block; margin-top: 18px; font-weight: 700; font-size: 1.02rem; color: var(--tinta); }
+        .form-row:first-of-type label { margin-top: 0; }
+        input, select, textarea {
             width: 100%;
-            padding: 12px 15px;
+            padding: 11px 14px;
+            margin-top: 7px;
             border: 2px solid var(--borde);
             border-radius: 10px;
+            font-size: 1.05rem;
             font-family: inherit;
-            font-size: 1rem;
             color: var(--tinta);
-            background: var(--fondo);
-            transition: border-color 0.2s;
+            background: #fff;
+            transition: border-color .2s, box-shadow .2s;
         }
-        input:focus, select:focus {
-            outline: none;
-            border-color: var(--naranja-fuerte);
-        }
-        .ayuda {
-            font-size: 0.85rem;
-            color: var(--suave);
-            margin-top: 6px;
-        }
-        .error {
-            color: var(--rojo);
-            font-size: 0.9rem;
-            font-weight: 600;
-            margin-top: 6px;
-        }
-        .caja-refuerzo {
-            background: var(--fondo);
-            padding: 20px;
-            border-radius: 12px;
-            border: 2px solid var(--borde);
-            margin-bottom: 22px;
-        }
-        .checkbox-group {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-        .checkbox-group input {
-            width: 20px;
-            height: 20px;
-            accent-color: var(--naranja-fuerte);
-        }
-        .checkbox-group label {
-            margin: 0;
-            cursor: pointer;
-        }
-        .btn-guardar {
-            background: var(--naranja-fuerte);
-            color: white;
+        textarea { resize: vertical; min-height: 90px; }
+        input:hover, select:hover, textarea:hover { border-color: var(--naranja); }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: var(--naranja-fuerte); box-shadow: 0 0 0 4px rgba(242,158,76,.25); }
+        input::placeholder, textarea::placeholder { color: #B79A7C; }
+
+        button, .btn {
+            display: inline-block;
+            margin-top: 22px;
+            padding: 13px 22px;
+            background: linear-gradient(135deg, var(--sol), var(--naranja-fuerte));
+            color: var(--tinta);
             border: none;
-            padding: 16px;
-            font-size: 1.1rem;
-            font-weight: 800;
-            border-radius: 30px; /* Botón circular */
-            width: 100%;
+            border-radius: 10px;
             cursor: pointer;
-            box-shadow: 0 4px 10px rgba(232, 137, 43, 0.4);
-            transition: transform 0.2s, box-shadow 0.2s;
+            font-size: 1.08rem;
+            font-weight: 700;
+            font-family: inherit;
+            text-decoration: none;
+            text-align: center;
+            box-shadow: 0 6px 16px rgba(232, 137, 43, 0.35);
+            transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
         }
-        .btn-guardar:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 15px rgba(232, 137, 43, 0.6);
+        button:hover, .btn:hover { filter: brightness(1.05); transform: translateY(-2px); box-shadow: 0 10px 22px rgba(232, 137, 43, 0.45); }
+        .btn-peligro { background: linear-gradient(135deg, #E5604F, var(--cresta)); color: #fff; box-shadow: 0 6px 16px rgba(192, 57, 43, 0.35); }
+        .btn-gris { background: #FFFAF2; color: var(--tinta); border: 2px solid var(--borde); box-shadow: none; }
+        .acciones-form { display: flex; gap: 12px; flex-wrap: wrap; }
+        .acciones-form button, .acciones-form .btn { flex: 1 1 180px; }
+
+        a:focus-visible, button:focus-visible { outline: 3px solid var(--naranja-fuerte); outline-offset: 3px; }
+
+        .container { max-width: 760px; }
+        .icono-campo { margin-right: 6px; }
+        .intro { text-align: center; max-width: 520px; margin: 0 auto; font-size: 1.1rem; }
+        .caja-refuerzo { margin-top: 24px; padding: 20px; background: var(--tarjeta); border: 2px solid var(--borde); border-radius: var(--radio); }
+        .check-fila { display: flex; align-items: center; gap: 12px; }
+        .check-fila input[type="checkbox"] { width: 24px; height: 24px; margin: 0; flex: 0 0 24px; accent-color: var(--naranja-fuerte); cursor: pointer; }
+        .check-fila label { margin: 0; cursor: pointer; font-size: 1.05rem; }
+        .dias-wrap { transition: opacity .2s; }
+        .dias-wrap.apagado { opacity: .45; }
+        .dias-wrap label { margin-top: 16px; }
+        .prevista { margin: 14px 0 0; padding: 10px 14px; background: #FFFAF2; border: 2px dashed var(--borde); border-radius: 10px; color: var(--tinta); font-weight: 600; }
+        .prevista[hidden] { display: none; }
+        .tip { margin: 22px 0 4px; padding: 16px 20px; background: #FFFAF2; border: 2px dashed var(--borde); border-radius: var(--radio); color: var(--suave); font-size: 1rem; }
+        .tip strong { color: var(--tinta); }
+
+        @media (max-width: 600px) {
+            body { padding: 20px 12px; }
+            .container { padding: 22px 16px; }
+            form { padding: 18px; }
+            h1 { font-size: 1.4rem; }
+
         }
     </style>
 {% include "includes/accessibility.html" %}
 </head>
 <body>
+    <div class="container">
+        <a class="volver" href="{% url 'vacunacion_lista' %}">← Volver a la lista</a>
 
-<div class="contenedor-principal">
-    <a href="{% url 'vacunacion_lista' %}" class="btn-volver">← Volver a la lista</a>
-    
-    <div class="titulo">
-        <h1>💉 Registrar Vacunación</h1>
-        <p style="color: var(--suave); margin-top: 10px;">Ingresa los datos de la dosis aplicada</p>
-    </div>
+        <div class="encabezado">
+            <h1>💉 Registrar Vacunación</h1>
+            <p class="intro">Ingresa los datos de la dosis aplicada</p>
+        </div>
 
-    <div class="formulario-tarjeta">
         <form method="post" novalidate>
             {% csrf_token %}
-            
+
             {% if form.non_field_errors %}
-                <div class="error" style="margin-bottom: 20px;">{{ form.non_field_errors }}</div>
+                <div class="error-campo">{{ form.non_field_errors }}</div>
             {% endif %}
 
-            <div class="campo">
-                <label for="{{ form.lote.id_for_label }}">Lote:</label>
+            <div class="form-row">
+                <label for="{{ form.lote.id_for_label }}"><span class="icono-campo">🏠</span>Lote:</label>
                 {{ form.lote }}
-                {% if form.lote.errors %}<div class="error">{{ form.lote.errors.0 }}</div>{% endif %}
+                {% if form.lote.errors %}<div class="error-campo">{{ form.lote.errors.0 }}</div>{% endif %}
             </div>
-            
-            <div class="campo">
-                <label for="{{ form.fecha_aplicacion.id_for_label }}">Fecha de Aplicación:</label>
+
+            <div class="form-row">
+                <label for="{{ form.fecha_aplicacion.id_for_label }}"><span class="icono-campo">📅</span>Fecha de Aplicación:</label>
                 {{ form.fecha_aplicacion }}
-                {% if form.fecha_aplicacion.errors %}<div class="error">{{ form.fecha_aplicacion.errors.0 }}</div>{% endif %}
+                {% if form.fecha_aplicacion.errors %}<div class="error-campo">{{ form.fecha_aplicacion.errors.0 }}</div>{% endif %}
             </div>
 
-            <div class="campo">
-                <label for="{{ form.vacuna.id_for_label }}">Vacuna Aplicada:</label>
+            <div class="form-row">
+                <label for="{{ form.vacuna.id_for_label }}"><span class="icono-campo">💉</span>Vacuna Aplicada:</label>
                 {{ form.vacuna }}
-                {% if form.vacuna.errors %}<div class="error">{{ form.vacuna.errors.0 }}</div>{% endif %}
+                {% if form.vacuna.errors %}<div class="error-campo">{{ form.vacuna.errors.0 }}</div>{% endif %}
             </div>
 
-            <div class="campo">
-                <label for="{{ form.gallinas_vacunadas.id_for_label }}">Gallinas Vacunadas:</label>
+            <div class="form-row">
+                <label for="{{ form.gallinas_vacunadas.id_for_label }}"><span class="icono-campo">🐔</span>Gallinas Vacunadas:</label>
                 {{ form.gallinas_vacunadas }}
-                <div class="ayuda">Cantidad de aves a las que se les aplicó la dosis hoy.</div>
-                {% if form.gallinas_vacunadas.errors %}<div class="error">{{ form.gallinas_vacunadas.errors.0 }}</div>{% endif %}
+                <p class="ayuda">Cantidad de aves a las que se les aplicó la dosis hoy.</p>
+                {% if form.gallinas_vacunadas.errors %}<div class="error-campo">{{ form.gallinas_vacunadas.errors.0 }}</div>{% endif %}
             </div>
 
             <div class="caja-refuerzo">
-                <div class="checkbox-group">
+                <div class="check-fila">
                     {{ form.requiere_refuerzo }}
                     <label for="{{ form.requiere_refuerzo.id_for_label }}">Esta vacuna requiere refuerzo posterior</label>
                 </div>
-                <div class="campo" style="margin-top: 15px; margin-bottom: 0;">
-                    <label for="{{ form.dias_para_refuerzo.id_for_label }}">Días de espera para el refuerzo:</label>
+                <div class="dias-wrap" id="dias-wrap">
+                    <label for="{{ form.dias_para_refuerzo.id_for_label }}"><span class="icono-campo">⏰</span>Días de espera para el refuerzo:</label>
                     {{ form.dias_para_refuerzo }}
-                    <div class="ayuda">Ejemplo: 21 días para Newcastle, 14 para Gumboro.</div>
+                    <p class="ayuda">Ejemplo: 21 días para Newcastle, 14 para Gumboro.</p>
                 </div>
+                <div class="prevista" id="prevista" hidden></div>
             </div>
 
-            <button type="submit" class="btn-guardar">Guardar Registro</button>
+            <div class="acciones-form">
+                <button class="btn" type="submit">Guardar Registro</button>
+                <a class="btn btn-gris" href="{% url 'vacunacion_lista' %}">Cancelar</a>
+            </div>
         </form>
-    </div>
-</div>
 
+        <div class="tip">
+            💡 <strong>Consejo:</strong> si la vacuna lleva refuerzo, marca la casilla y escribe los días de espera: la lista te mostrará cuánto falta para aplicarlo.
+        </div>
+    </div>
+
+    <script>
+    (function () {
+        var check = document.getElementById('id_requiere_refuerzo');
+        var fecha = document.getElementById('{{ form.fecha_aplicacion.id_for_label }}');
+        var dias = document.getElementById('{{ form.dias_para_refuerzo.id_for_label }}');
+        var wrap = document.getElementById('dias-wrap');
+        var prev = document.getElementById('prevista');
+        if (!check || !fecha || !dias) { return; }
+        var meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+        function actualizar() {
+            wrap.classList.toggle('apagado', !check.checked);
+            var p = (fecha.value || '').split('-');
+            var n = parseInt(dias.value, 10);
+            if (check.checked && p.length === 3 && n > 0) {
+                var d = new Date(+p[0], +p[1] - 1, +p[2] + n);
+                prev.textContent = '📆 El refuerzo quedaría para el ' + d.getDate() + ' ' + meses[d.getMonth()] + ' ' + d.getFullYear();
+                prev.hidden = false;
+            } else { prev.hidden = true; }
+        }
+        [check, fecha, dias].forEach(function (el) { el.addEventListener('input', actualizar); el.addEventListener('change', actualizar); });
+        actualizar();
+    })();
+    </script>
 </body>
 </html>

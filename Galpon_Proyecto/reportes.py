@@ -18,7 +18,7 @@ C_BLOQUEADO = "F2F2F2"  # gris claro: datos y cálculos protegidos
 C_TOTAL = "D9D9D9"
 C_PROMEDIO = "B6E08A"   # verde
 BORDE = Border(*(Side(style="thin", color="808080"),) * 4)
-FMT_DINERO = '"$" #,##0'
+FMT_DINERO = '"COP" #,##0'
 FMT_ENTERO = '#,##0'
 
 
@@ -32,7 +32,7 @@ def _encabezado(celda):
 def construir_reporte(anio, ventas_mes, gastos_mes, huevos_mes,
                       producciones=(), ventas=(), gastos=(),
                       compra_bultos_mes=None, consumo_bultos_mes=None,
-                      porcentaje_ganancia=1 / 3):
+                      porcentaje_ganancia=1 / 3, alimentos=()):
     """
     *_mes: dict {mes (1-12): valor}. Si un mes no está en el dict, la fila queda VACÍA
     (así los promedios solo cuentan los meses con datos y los totales no se rompen).
@@ -99,7 +99,7 @@ def construir_reporte(anio, ventas_mes, gastos_mes, huevos_mes,
                 value=f'=IF(AND(B{fila}="",C{fila}=""),"",N(B{fila})-N(C{fila}))')
         # Ganancias = parte del propietario; 0 si el mes dio pérdida
         ws.cell(row=fila, column=5,
-                value=f'=IF(D{fila}="","",MAX(D{fila},0)*$D$3)')
+                value=f'=IF(D{fila}="","",ROUND(MAX(D{fila},0)*$D$3,0))')
         ws.cell(row=fila, column=6, value=valor(compra_bultos_mes, float))
         ws.cell(row=fila, column=7, value=valor(consumo_bultos_mes, float))
         ws.cell(row=fila, column=8, value=valor(huevos_mes, int))
@@ -117,7 +117,7 @@ def construir_reporte(anio, ventas_mes, gastos_mes, huevos_mes,
         for col in (2, 3, 4, 5):
             ws.cell(row=fila, column=col).number_format = FMT_DINERO
         for col in (6, 7, 8):
-            ws.cell(row=fila, column=col).number_format = FMT_ENTERO
+            ws.cell(row=fila, column=col).number_format = '#,##0.00' if col == 7 else FMT_ENTERO
             ws.cell(row=fila, column=col).alignment = Alignment(horizontal="center")
 
     # ---- Total anual (18) y Promedio mensual (19) ----
@@ -141,7 +141,7 @@ def construir_reporte(anio, ventas_mes, gastos_mes, huevos_mes,
         for col in (2, 3, 4, 5):
             ws.cell(row=fila, column=col).number_format = FMT_DINERO
         for col in (6, 7, 8):
-            ws.cell(row=fila, column=col).number_format = FMT_ENTERO
+            ws.cell(row=fila, column=col).number_format = '#,##0.00' if col == 7 else FMT_ENTERO
             ws.cell(row=fila, column=col).alignment = Alignment(horizontal="center")
 
     for col, ancho in zip("ABCDEFGHI", (24, 17, 17, 18, 17, 18, 14, 16, 36)):
@@ -203,6 +203,8 @@ def construir_reporte(anio, ventas_mes, gastos_mes, huevos_mes,
     hoja_detalle("Gastos", ["Fecha", "Categoría", "Descripción", "Monto"],
                  gastos, formatos=(4,))
 
+    hoja_detalle("Compras de alimento", ["Fecha", "Tipo", "Bultos", "Costo por bulto", "Costo total"],
+                 alimentos, formatos=(4, 5))
     salida = BytesIO()
     wb.save(salida)
-    return salida.getvalue()    
+    return salida.getvalue()

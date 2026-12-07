@@ -23,6 +23,7 @@ urlpatterns = [
     # Mortalidad (Jeffry)
     path('mortalidad/', views.mortalidad_lista, name='mortalidad_lista'),
     path('mortalidad/registrar/', views.mortalidad_registrar, name='mortalidad_registrar'),
+    path('mortalidad/lotes/<int:pk>/cantidad-inicial/', views.editar_cantidad_inicial, name='editar_cantidad_inicial'),
     path('mortalidad/editar/<int:pk>/', views.mortalidad_editar, name='mortalidad_editar'), # <-- NUEVA
     path('mortalidad/eliminar/<int:pk>/', views.mortalidad_eliminar, name='mortalidad_eliminar'),
      # Ventas (Andrés)

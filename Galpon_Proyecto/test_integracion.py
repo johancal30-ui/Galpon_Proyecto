@@ -281,7 +281,7 @@ class ConsumoEInventario(BaseGalpon):
         viejo.save()
         self.assertIsNone(viejo.gallinas_alimentadas)
         self.assertEqual(viejo.consumo_gramos_por_gallina, 800.0)
-        self.assertContains(self.client.get(reverse('registrar_consumo')), '<td style="padding: 12px;">—</td>')
+        self.assertContains(self.client.get(reverse('registrar_consumo')), '<td data-campo="gallinas-alimentadas">—</td>')
 
     def test_inventario_muestra_gallinas_por_etapa_y_total(self):
         # Las migraciones de Jeffry crean un "Lote principal" de 1000 gallinas sin etapa.
@@ -366,9 +366,11 @@ class OtrosModulos(BaseGalpon):
         self.assertEqual(r.status_code, 302)
         g.refresh_from_db()
         self.assertEqual(g.monto, Decimal('50000'))
-        # Decimales enviados por el navegador ("1500.5") no se convierten en 15005
-        self.client.post(reverse('registrar_gasto'), {'categoria': 'transporte', 'descripcion': 'Peaje', 'monto': '1500.5'})
-        self.assertEqual(GastoOperativo.objects.get(descripcion='Peaje').monto, Decimal('1500.5'))
+        respuesta = self.client.post(reverse('registrar_gasto'), {
+            'categoria': 'transporte', 'descripcion': 'Peaje', 'monto': '1500.5',
+        })
+        self.assertContains(respuesta, 'pesos colombianos enteros')
+        self.assertFalse(GastoOperativo.objects.filter(descripcion='Peaje').exists())
 
     def test_pantallas_cargan(self):
         for nombre in ['accounts:home', 'registrar_venta', 'registrar_produccion', 'precios_cubeta',

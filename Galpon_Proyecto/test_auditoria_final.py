@@ -81,12 +81,12 @@ class ErroresDeLaAuditoria(BaseGalpon):
             self.assertEqual(r.status_code, 200, cambio)
         self.assertFalse(Alimento.objects.exists())
 
-    def test_alimento_guarda_decimales_exactos(self):
+    def test_alimento_conserva_kilos_fraccionarios_y_pesos_enteros(self):
         self.client.post(reverse('registrar_alimento'), {'tipo': 'engorde', 'cantidad_bultos': '3',
-                                                         'kilos_por_bulto': '40', 'costo_unitario': '85.000,10',
+                                                         'kilos_por_bulto': '40,25', 'costo_unitario': '85.000',
                                                          'proveedor': 'P'})
         a = Alimento.objects.get()
-        self.assertEqual((a.costo_unitario, a.costo_total), (Decimal('85000.10'), Decimal('255000.30')))
+        self.assertEqual((a.kilos_por_bulto, a.costo_unitario, a.costo_total), (Decimal('40.25'), 85000, 255000))
 
     # --- Gastos: la categoría no se validaba y la descripción no tenía límite ---
     def test_gasto_categoria_y_descripcion(self):

@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Registrar Mortalidad - Galpón Proyecto</title>
     <style>
         :root {
@@ -12,206 +12,216 @@
             --tinta: #3B2412;
             --suave: #7A5A3A;
             --fondo: #FFF6E3;
-            --blanco: #FFFFFF;
+            --tarjeta: #FFEEDB;
+            --tarjeta-hover: #FFE3C2;
             --borde: #F0C48A;
-            --rojo: #C0392B;
+            --cresta: #C0392B;
+            --cresta-claro: #FBE3DF;
+            --exito-claro: #FFF1C2;
+            --radio: 14px;
+            --sombra: 0 10px 28px rgba(150, 90, 30, 0.15);
         }
         * { box-sizing: border-box; }
         body {
             margin: 0;
-            font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-            background: linear-gradient(180deg, var(--sol) 0%, var(--naranja) 100%);
-            min-height: 100vh;
             padding: 40px 20px;
+            min-height: 100vh;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
             color: var(--tinta);
+            line-height: 1.5;
+            background: linear-gradient(180deg, var(--sol) 0, var(--naranja) 220px, var(--fondo) 220px);
+            background-attachment: scroll;
         }
-        .contenedor-principal {
-            max-width: 700px;
-            margin: 0 auto;
-            background: var(--fondo);
-            border-radius: 24px;
-            box-shadow: 0 10px 30px rgba(139, 84, 20, 0.15);
-            padding: 40px;
+        .container {
+            max-width: 900px;
+            margin: auto;
+            background: var(--tarjeta);
+            border: 2px solid var(--borde);
+            border-radius: var(--radio);
+            box-shadow: var(--sombra);
+            padding: 36px;
         }
-        .btn-volver {
-            display: inline-block;
-            color: var(--tinta);
-            text-decoration: none;
-            font-weight: 700;
-            border: 2px solid var(--tinta);
-            padding: 8px 20px;
-            border-radius: 30px;
-            margin-bottom: 20px;
-            transition: all 0.2s;
-        }
-        .btn-volver:hover {
-            background: var(--tinta);
-            color: var(--fondo);
-        }
-        .titulo {
-            text-align: center;
-            margin-bottom: 30px;
-            border-bottom: 2px solid var(--borde);
-            padding-bottom: 20px;
-        }
-        .titulo h1 {
+        h1 {
             font-family: Rockwell, "Roboto Slab", Georgia, serif;
-            font-size: 2rem;
-            margin: 0;
+            text-align: center;
+            font-size: 1.8rem;
+            margin: 20px 0 8px;
             color: var(--tinta);
         }
-        .formulario-tarjeta {
-            background: var(--blanco);
-            padding: 30px;
-            border-radius: 16px;
-            border: 2px solid var(--borde);
-        }
-        .campo { margin-bottom: 22px; }
-        label {
+        h1::after {
+            content: "";
             display: block;
-            font-weight: 700;
-            margin-bottom: 8px;
-            color: var(--tinta);
+            width: 70px; height: 4px;
+            margin: 14px auto 0;
+            border-radius: 99px;
+            background: linear-gradient(90deg, var(--sol), var(--naranja-fuerte));
         }
-        input[type="text"], input[type="number"], input[type="date"], select, textarea {
+        h3 {
+            font-family: Rockwell, "Roboto Slab", Georgia, serif;
+            margin: 36px 0 6px;
+            font-size: 1.4rem;
+            display: flex; align-items: center; gap: 8px;
+        }
+        h3::before {
+            content: ""; width: 5px; height: 20px;
+            border-radius: 99px; background: var(--naranja-fuerte);
+        }
+        p { color: var(--suave); }
+        .ayuda { margin: 8px 0 0; font-size: .92rem; font-weight: 600; color: var(--suave); }
+
+        .encabezado { text-align: center; margin: 20px 0 4px; }
+        .encabezado h1 { margin: 0 0 8px; }
+        .encabezado p { margin: 0; }
+
+        .volver {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 8px 18px;
+            background: #FFFAF2;
+            color: var(--tinta);
+            font-weight: 700; font-size: 1rem;
+            text-decoration: none;
+            border: 2px solid var(--borde);
+            border-radius: 20px;
+            transition: all .2s ease;
+        }
+        .volver:hover { background: var(--sol); border-color: var(--naranja); transform: translateY(-2px); }
+
+        .messages { list-style: none; padding: 0; margin: 16px 0; }
+        .messages li { padding: 12px 16px; border-radius: 10px; margin-bottom: 8px; font-weight: 600; font-size: 1rem; border-left: 5px solid; }
+        .messages .success { background: var(--exito-claro); color: #6B4A00; border-color: var(--naranja-fuerte); }
+        .messages .error { background: var(--cresta-claro); color: #7A1F14; border-color: var(--cresta); }
+        .messages .warning { background: #FFE9B8; color: #6B4A00; border-color: var(--sol); }
+        .messages .info { background: #FFFAF2; color: var(--tinta); border-color: var(--borde); }
+        .error-campo { background: var(--cresta-claro); color: #7A1F14; padding: 10px 14px; border-radius: 10px; margin: 8px 0 0; font-size: .98rem; font-weight: 600; border-left: 5px solid var(--cresta); }
+        .error-campo ul { margin: 0; padding-left: 18px; }
+
+        form {
+            margin: 24px 0 8px;
+            padding: 24px;
+            background: #FFFAF2;
+            border: 2px solid var(--borde);
+            border-radius: var(--radio);
+        }
+        label { display: block; margin-top: 18px; font-weight: 700; font-size: 1.02rem; color: var(--tinta); }
+        .form-row:first-of-type label { margin-top: 0; }
+        input, select, textarea {
             width: 100%;
-            padding: 12px 15px;
+            padding: 11px 14px;
+            margin-top: 7px;
             border: 2px solid var(--borde);
             border-radius: 10px;
+            font-size: 1.05rem;
             font-family: inherit;
-            font-size: 1rem;
             color: var(--tinta);
-            background: var(--fondo);
-            transition: border-color 0.2s;
+            background: #fff;
+            transition: border-color .2s, box-shadow .2s;
         }
-        input:focus, select:focus, textarea:focus {
-            outline: none;
-            border-color: var(--naranja-fuerte);
-        }
-        .ayuda {
-            font-size: 0.85rem;
-            color: var(--suave);
-            margin-top: 6px;
-        }
-        .error {
-            color: var(--rojo);
-            font-size: 0.9rem;
-            font-weight: 600;
-            margin-top: 6px;
-        }
-        .errores-generales {
-            background: #fce4e4;
-            color: var(--rojo);
-            padding: 15px;
-            border-radius: 10px;
-            margin-bottom: 20px;
-            border-left: 5px solid var(--rojo);
-            font-weight: 600;
-        }
-        .acciones {
-            display: flex;
-            gap: 15px;
-            margin-top: 30px;
-            border-top: 2px solid var(--borde);
-            padding-top: 20px;
-        }
-        .btn-guardar {
-            flex: 1;
-            background: var(--naranja-fuerte);
-            color: white;
+        textarea { resize: vertical; min-height: 90px; }
+        input:hover, select:hover, textarea:hover { border-color: var(--naranja); }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: var(--naranja-fuerte); box-shadow: 0 0 0 4px rgba(242,158,76,.25); }
+        input::placeholder, textarea::placeholder { color: #B79A7C; }
+
+        button, .btn {
+            display: inline-block;
+            margin-top: 22px;
+            padding: 13px 22px;
+            background: linear-gradient(135deg, var(--sol), var(--naranja-fuerte));
+            color: var(--tinta);
             border: none;
-            padding: 16px;
-            font-size: 1.1rem;
-            font-weight: 800;
-            border-radius: 30px;
+            border-radius: 10px;
             cursor: pointer;
-            box-shadow: 0 4px 10px rgba(232, 137, 43, 0.4);
-            transition: transform 0.2s, box-shadow 0.2s;
-        }
-        .btn-guardar:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 15px rgba(232, 137, 43, 0.6);
-        }
-        .btn-cancelar {
-            flex: 1;
-            background: transparent;
-            color: var(--tinta);
+            font-size: 1.08rem;
+            font-weight: 700;
+            font-family: inherit;
             text-decoration: none;
             text-align: center;
-            padding: 16px;
-            font-size: 1.1rem;
-            font-weight: 800;
-            border-radius: 30px;
-            border: 2px solid var(--tinta);
-            transition: all 0.2s;
+            box-shadow: 0 6px 16px rgba(232, 137, 43, 0.35);
+            transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
         }
-        .btn-cancelar:hover {
-            background: var(--tinta);
-            color: var(--fondo);
+        button:hover, .btn:hover { filter: brightness(1.05); transform: translateY(-2px); box-shadow: 0 10px 22px rgba(232, 137, 43, 0.45); }
+        .btn-peligro { background: linear-gradient(135deg, #E5604F, var(--cresta)); color: #fff; box-shadow: 0 6px 16px rgba(192, 57, 43, 0.35); }
+        .btn-gris { background: #FFFAF2; color: var(--tinta); border: 2px solid var(--borde); box-shadow: none; }
+        .acciones-form { display: flex; gap: 12px; flex-wrap: wrap; }
+        .acciones-form button, .acciones-form .btn { flex: 1 1 180px; }
+
+        a:focus-visible, button:focus-visible { outline: 3px solid var(--naranja-fuerte); outline-offset: 3px; }
+
+        .container { max-width: 760px; }
+        .icono-campo { margin-right: 6px; }
+        .tip { margin: 22px 0 4px; padding: 16px 20px; background: #FFFAF2; border: 2px dashed var(--borde); border-radius: var(--radio); color: var(--suave); font-size: 1rem; }
+        .tip strong { color: var(--tinta); }
+        .intro { text-align: center; max-width: 520px; margin: 0 auto; font-size: 1.1rem; }
+
+        @media (max-width: 600px) {
+            body { padding: 20px 12px; }
+            .container { padding: 22px 16px; }
+            form { padding: 18px; }
+            h1 { font-size: 1.4rem; }
+
         }
     </style>
 {% include "includes/accessibility.html" %}
 </head>
 <body>
+    <div class="container">
+        <a class="volver" href="{% url 'mortalidad_lista' %}">← Volver a la lista</a>
 
-<div class="contenedor-principal">
-    <a href="{% url 'mortalidad_lista' %}" class="btn-volver">← Volver a la lista</a>
-    
-    <div class="titulo">
-        <h1>🐥 Registrar Mortalidad</h1>
-        <p style="color: var(--suave); margin-top: 10px;">Ingresa los datos de la baja</p>
-    </div>
-
-    <div class="formulario-tarjeta">
-        {% if form.non_field_errors %}
-            <div class="errores-generales">
-                {% for error in form.non_field_errors %}
-                    <div>{{ error }}</div>
-                {% endfor %}
-            </div>
-        {% endif %}
+        <div class="encabezado">
+            <h1>🐥 Registrar Mortalidad</h1>
+            <p class="intro">Ingresa los datos de la baja</p>
+        </div>
 
         <form method="post" novalidate>
             {% csrf_token %}
-            
-            <div class="campo">
-                <label for="{{ form.lote.id_for_label }}">Lote:</label>
+
+            {% if form.non_field_errors %}
+                <div class="error-campo">
+                    {% for error in form.non_field_errors %}
+                        <div>{{ error }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <div class="form-row">
+                <label for="{{ form.lote.id_for_label }}"><span class="icono-campo">🏠</span>Lote:</label>
                 {{ form.lote }}
-                {% if form.lote.errors %}<div class="error">{{ form.lote.errors.0 }}</div>{% endif %}
+                {% if form.lote.errors %}<div class="error-campo">{{ form.lote.errors.0 }}</div>{% endif %}
             </div>
 
-            <div class="campo">
-                <label for="{{ form.fecha.id_for_label }}">Fecha:</label>
+            <div class="form-row">
+                <label for="{{ form.fecha.id_for_label }}"><span class="icono-campo">📅</span>Fecha:</label>
                 {{ form.fecha }}
-                {% if form.fecha.errors %}<div class="error">{{ form.fecha.errors.0 }}</div>{% endif %}
+                {% if form.fecha.errors %}<div class="error-campo">{{ form.fecha.errors.0 }}</div>{% endif %}
             </div>
 
-            <div class="campo">
-                <label for="{{ form.cantidad.id_for_label }}">Cantidad de aves muertas:</label>
+            <div class="form-row">
+                <label for="{{ form.cantidad.id_for_label }}"><span class="icono-campo">🐥</span>Cantidad de aves muertas:</label>
                 {{ form.cantidad }}
-                <div class="ayuda">Número entero, mayor a cero, y no mayor al total de aves vivas.</div>
-                {% if form.cantidad.errors %}<div class="error">{{ form.cantidad.errors.0 }}</div>{% endif %}
+                <p class="ayuda">Número entero, mayor a cero, y no mayor al total de aves vivas.</p>
+                {% if form.cantidad.errors %}<div class="error-campo">{{ form.cantidad.errors.0 }}</div>{% endif %}
             </div>
 
-            <div class="campo">
-                <label for="{{ form.causa.id_for_label }}">Causa:</label>
+            <div class="form-row">
+                <label for="{{ form.causa.id_for_label }}"><span class="icono-campo">🩺</span>Causa:</label>
                 {{ form.causa }}
-                {% if form.causa.errors %}<div class="error">{{ form.causa.errors.0 }}</div>{% endif %}
+                {% if form.causa.errors %}<div class="error-campo">{{ form.causa.errors.0 }}</div>{% endif %}
             </div>
 
-            <div class="campo">
-                <label for="{{ form.observaciones.id_for_label }}">Observaciones (opcional):</label>
+            <div class="form-row">
+                <label for="{{ form.observaciones.id_for_label }}"><span class="icono-campo">📝</span>Observaciones (opcional):</label>
                 {{ form.observaciones }}
-                {% if form.observaciones.errors %}<div class="error">{{ form.observaciones.errors.0 }}</div>{% endif %}
+                {% if form.observaciones.errors %}<div class="error-campo">{{ form.observaciones.errors.0 }}</div>{% endif %}
             </div>
 
-            <div class="acciones">
-                <button type="submit" class="btn-guardar">Guardar</button>
-                <a href="{% url 'mortalidad_lista' %}" class="btn-cancelar">Cancelar</a>
+            <div class="acciones-form">
+                <button class="btn" type="submit">Guardar</button>
+                <a class="btn btn-gris" href="{% url 'mortalidad_lista' %}">Cancelar</a>
             </div>
         </form>
-    </div>
-</div>
 
+        <div class="tip">
+            💡 <strong>Consejo:</strong> anota en observaciones lo que viste (síntomas, dónde estaba el ave, si hubo calor fuerte). Te servirá para encontrar la causa si se repite.
+        </div>
+    </div>
 </body>
 </html>

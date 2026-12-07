@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Eliminar Vacunación - Galpón Proyecto</title>
     <style>
         :root {
@@ -12,138 +12,181 @@
             --tinta: #3B2412;
             --suave: #7A5A3A;
             --fondo: #FFF6E3;
-            --blanco: #FFFFFF;
+            --tarjeta: #FFEEDB;
+            --tarjeta-hover: #FFE3C2;
             --borde: #F0C48A;
-            --rojo: #C0392B;
+            --cresta: #C0392B;
+            --cresta-claro: #FBE3DF;
+            --exito-claro: #FFF1C2;
+            --radio: 14px;
+            --sombra: 0 10px 28px rgba(150, 90, 30, 0.15);
         }
         * { box-sizing: border-box; }
         body {
             margin: 0;
-            font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-            background: linear-gradient(180deg, var(--sol) 0%, var(--naranja) 100%);
-            min-height: 100vh;
             padding: 40px 20px;
+            min-height: 100vh;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
             color: var(--tinta);
+            line-height: 1.5;
+            background: linear-gradient(180deg, var(--sol) 0, var(--naranja) 220px, var(--fondo) 220px);
+            background-attachment: scroll;
         }
-        .contenedor-principal {
-            max-width: 800px;
-            margin: 0 auto;
-            background: var(--fondo);
-            border-radius: 24px;
-            box-shadow: 0 10px 30px rgba(139, 84, 20, 0.15);
-            padding: 40px;
-        }
-        .btn-volver {
-            display: inline-block;
-            color: var(--tinta);
-            text-decoration: none;
-            font-weight: 700;
-            border: 2px solid var(--tinta);
-            padding: 8px 20px;
-            border-radius: 30px;
-            margin-bottom: 20px;
-            transition: all 0.2s;
-        }
-        .btn-volver:hover {
-            background: var(--tinta);
-            color: var(--fondo);
-        }
-        .titulo {
-            text-align: center;
-            margin-bottom: 20px;
-        }
-        .titulo h1 {
-            font-family: Rockwell, "Roboto Slab", Georgia, serif;
-            font-size: 2.2rem;
-            margin: 0;
-            color: var(--tinta);
-        }
-        .titulo .linea {
-            width: 60px;
-            height: 4px;
-            background: var(--naranja);
-            margin: 10px auto 0;
-            border-radius: 2px;
-        }
-        .subtitulo {
-            text-align: center;
-            color: var(--suave);
-            font-size: 1.1rem;
-            margin-bottom: 30px;
-        }
-        .datos-tarjeta {
-            background: var(--blanco);
-            padding: 30px;
-            border-radius: 16px;
+        .container {
+            max-width: 900px;
+            margin: auto;
+            background: var(--tarjeta);
             border: 2px solid var(--borde);
-            margin-bottom: 20px;
+            border-radius: var(--radio);
+            box-shadow: var(--sombra);
+            padding: 36px;
         }
-        .datos-tarjeta p {
-            margin: 10px 0;
-            font-size: 1.1rem;
+        h1 {
+            font-family: Rockwell, "Roboto Slab", Georgia, serif;
+            text-align: center;
+            font-size: 1.8rem;
+            margin: 20px 0 8px;
+            color: var(--tinta);
         }
-        .acciones {
-            display: flex;
-            gap: 15px;
+        h1::after {
+            content: "";
+            display: block;
+            width: 70px; height: 4px;
+            margin: 14px auto 0;
+            border-radius: 99px;
+            background: linear-gradient(90deg, var(--sol), var(--naranja-fuerte));
         }
-        .btn-eliminar {
-            flex: 1;
-            background: var(--rojo);
-            color: white;
+        h3 {
+            font-family: Rockwell, "Roboto Slab", Georgia, serif;
+            margin: 36px 0 6px;
+            font-size: 1.4rem;
+            display: flex; align-items: center; gap: 8px;
+        }
+        h3::before {
+            content: ""; width: 5px; height: 20px;
+            border-radius: 99px; background: var(--naranja-fuerte);
+        }
+        p { color: var(--suave); }
+        .ayuda { margin: 8px 0 0; font-size: .92rem; font-weight: 600; color: var(--suave); }
+
+        .encabezado { text-align: center; margin: 20px 0 4px; }
+        .encabezado h1 { margin: 0 0 8px; }
+        .encabezado p { margin: 0; }
+
+        .volver {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 8px 18px;
+            background: #FFFAF2;
+            color: var(--tinta);
+            font-weight: 700; font-size: 1rem;
+            text-decoration: none;
+            border: 2px solid var(--borde);
+            border-radius: 20px;
+            transition: all .2s ease;
+        }
+        .volver:hover { background: var(--sol); border-color: var(--naranja); transform: translateY(-2px); }
+
+        .messages { list-style: none; padding: 0; margin: 16px 0; }
+        .messages li { padding: 12px 16px; border-radius: 10px; margin-bottom: 8px; font-weight: 600; font-size: 1rem; border-left: 5px solid; }
+        .messages .success { background: var(--exito-claro); color: #6B4A00; border-color: var(--naranja-fuerte); }
+        .messages .error { background: var(--cresta-claro); color: #7A1F14; border-color: var(--cresta); }
+        .messages .warning { background: #FFE9B8; color: #6B4A00; border-color: var(--sol); }
+        .messages .info { background: #FFFAF2; color: var(--tinta); border-color: var(--borde); }
+        .error-campo { background: var(--cresta-claro); color: #7A1F14; padding: 10px 14px; border-radius: 10px; margin: 8px 0 0; font-size: .98rem; font-weight: 600; border-left: 5px solid var(--cresta); }
+        .error-campo ul { margin: 0; padding-left: 18px; }
+
+        form {
+            margin: 24px 0 8px;
+            padding: 24px;
+            background: #FFFAF2;
+            border: 2px solid var(--borde);
+            border-radius: var(--radio);
+        }
+        label { display: block; margin-top: 18px; font-weight: 700; font-size: 1.02rem; color: var(--tinta); }
+        .form-row:first-of-type label { margin-top: 0; }
+        input, select, textarea {
+            width: 100%;
+            padding: 11px 14px;
+            margin-top: 7px;
+            border: 2px solid var(--borde);
+            border-radius: 10px;
+            font-size: 1.05rem;
+            font-family: inherit;
+            color: var(--tinta);
+            background: #fff;
+            transition: border-color .2s, box-shadow .2s;
+        }
+        textarea { resize: vertical; min-height: 90px; }
+        input:hover, select:hover, textarea:hover { border-color: var(--naranja); }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: var(--naranja-fuerte); box-shadow: 0 0 0 4px rgba(242,158,76,.25); }
+        input::placeholder, textarea::placeholder { color: #B79A7C; }
+
+        button, .btn {
+            display: inline-block;
+            margin-top: 22px;
+            padding: 13px 22px;
+            background: linear-gradient(135deg, var(--sol), var(--naranja-fuerte));
+            color: var(--tinta);
             border: none;
-            padding: 16px;
-            font-size: 1.1rem;
-            font-weight: 800;
             border-radius: 10px;
             cursor: pointer;
-            box-shadow: 0 4px 10px rgba(192, 57, 43, 0.4);
-            transition: all 0.2s;
-        }
-        .btn-eliminar:hover { transform: translateY(-2px); }
-        .btn-cancelar {
-            flex: 1;
-            background: transparent;
-            color: var(--tinta);
+            font-size: 1.08rem;
+            font-weight: 700;
+            font-family: inherit;
             text-decoration: none;
             text-align: center;
-            padding: 16px;
-            font-size: 1.1rem;
-            font-weight: 800;
-            border-radius: 10px;
-            border: 2px solid var(--borde);
-            transition: all 0.2s;
+            box-shadow: 0 6px 16px rgba(232, 137, 43, 0.35);
+            transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
         }
-        .btn-cancelar:hover { background: var(--blanco); }
+        button:hover, .btn:hover { filter: brightness(1.05); transform: translateY(-2px); box-shadow: 0 10px 22px rgba(232, 137, 43, 0.45); }
+        .btn-peligro { background: linear-gradient(135deg, #E5604F, var(--cresta)); color: #fff; box-shadow: 0 6px 16px rgba(192, 57, 43, 0.35); }
+        .btn-gris { background: #FFFAF2; color: var(--tinta); border: 2px solid var(--borde); box-shadow: none; }
+        .acciones-form { display: flex; gap: 12px; flex-wrap: wrap; }
+        .acciones-form button, .acciones-form .btn { flex: 1 1 180px; }
+
+        a:focus-visible, button:focus-visible { outline: 3px solid var(--naranja-fuerte); outline-offset: 3px; }
+
+        .aviso { margin: 22px 0 0; padding: 14px 18px; background: var(--cresta-claro); color: #7A1F14; border-left: 5px solid var(--cresta); border-radius: 10px; font-weight: 600; text-align: center; }
+        .datos-tarjeta { margin: 22px 0 0; padding: 8px 22px; background: #FFFAF2; border: 2px solid var(--borde); border-radius: var(--radio); }
+        .datos-tarjeta p { display: flex; justify-content: space-between; gap: 16px; margin: 0; padding: 12px 0; border-bottom: 1px solid var(--borde); color: var(--tinta); }
+        .datos-tarjeta p:last-child { border-bottom: none; }
+        .datos-tarjeta p span { color: var(--suave); font-weight: 700; }
+        form.confirmar { margin: 18px 0 0; padding: 0; background: transparent; border: none; }
+
+        @media (max-width: 600px) {
+            body { padding: 20px 12px; }
+            .container { padding: 22px 16px; }
+            form { padding: 18px; }
+            h1 { font-size: 1.4rem; }
+
+        }
     </style>
 {% include "includes/accessibility.html" %}
 </head>
 <body>
+    <div class="container">
+        <a class="volver" href="{% url 'vacunacion_lista' %}">← Volver a vacunación</a>
 
-<div class="contenedor-principal">
-    <a href="{% url 'vacunacion_lista' %}" class="btn-volver">← Volver a vacunación</a>
-    
-    <div class="titulo">
-        <h1>🗑️ Eliminar Registro</h1>
-        <div class="linea"></div>
-    </div>
-
-    <p class="subtitulo">¿Seguro que quieres eliminar este registro? Esta acción no se puede deshacer.</p>
-
-    <div class="datos-tarjeta">
-        <p><strong>Lote:</strong> {{ registro.lote }}</p>
-        <p><strong>Vacuna:</strong> {{ registro.get_vacuna_display }}</p>
-        <p><strong>Fecha:</strong> {{ registro.fecha_aplicacion }}</p>
-        <p><strong>Aves Vacunadas:</strong> {{ registro.gallinas_vacunadas }}</p>
-    </div>
-
-    <form method="post">
-        {% csrf_token %}
-        <div class="acciones">
-            <button type="submit" class="btn-eliminar">Sí, eliminar</button>
-            <a href="{% url 'vacunacion_lista' %}" class="btn-cancelar">Cancelar</a>
+        <div class="encabezado">
+            <h1>🗑️ Eliminar Registro</h1>
         </div>
-    </form>
-</div>
 
+        <div class="aviso">¿Seguro que quieres eliminar este registro? Esta acción no se puede deshacer.</div>
+
+        <div class="datos-tarjeta">
+            <p><span>🏠 Lote:</span> {{ registro.lote }}</p>
+            <p><span>💉 Vacuna:</span> {{ registro.get_vacuna_display }}</p>
+            <p><span>📅 Fecha:</span> {{ registro.fecha_aplicacion }}</p>
+            <p><span>🐔 Aves Vacunadas:</span> {{ registro.gallinas_vacunadas }}</p>
+        </div>
+
+        <form method="post" class="confirmar">
+            {% csrf_token %}
+            <div class="acciones-form">
+                <button class="btn btn-peligro" type="submit">Sí, eliminar</button>
+                <a class="btn btn-gris" href="{% url 'vacunacion_lista' %}">Cancelar</a>
+            </div>
+        </form>
+    </div>
 </body>
 </html>

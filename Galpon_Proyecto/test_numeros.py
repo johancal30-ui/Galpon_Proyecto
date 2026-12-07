@@ -88,7 +88,7 @@ class EnLosModulos(BaseGalpon):
 
     def test_precio_de_lista_acepta_el_mismo_formato(self):
         datos = {f'precio_{t.id}': '12.000' for t in TipoCubeta.objects.filter(activo=True)}
-        datos[f'precio_{TipoCubeta.objects.get(nombre="AA").id}'] = '13.500,50'
+        datos[f'precio_{TipoCubeta.objects.get(nombre="AA").id}'] = '13.500'
         self.client.post(reverse('precios_cubeta'), datos)
         self.assertEqual(TipoCubeta.objects.get(nombre='A').precio, Decimal('12000'))
-        self.assertEqual(TipoCubeta.objects.get(nombre='AA').precio, Decimal('13500.50'))
+        self.assertEqual(TipoCubeta.objects.get(nombre='AA').precio, Decimal('13500'))

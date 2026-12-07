@@ -141,7 +141,7 @@ def sobrantes_antes(tipo, fecha, registro_id=None):
 
 # REGISTRO DE CONSUMO DE ALIMENTO (JHON)
 class RegistroConsumo(models.Model):
-    fecha = models.DateField(default=timezone.now)
+    fecha = models.DateField(default=timezone.localdate)
     tipo_alimento = models.CharField(
         max_length=20,
         choices=[
@@ -320,7 +320,7 @@ class Alimento(models.Model):
         ('medicado', 'Medicado'),
     ]
 
-    fecha = models.DateField(auto_now_add=True)
+    fecha = models.DateField(default=timezone.localdate, editable=False)
     tipo = models.CharField(max_length=20, choices=TIPOS)
     cantidad_bultos = models.PositiveIntegerField()
     kilos_por_bulto = models.DecimalField(max_digits=5, decimal_places=2, default=40.0)
@@ -402,7 +402,7 @@ class GastoOperativo(models.Model):
     categoria = models.CharField(max_length=100, choices=CATEGORIAS)
     descripcion = models.CharField(max_length=200)
     monto = models.DecimalField(max_digits=12, decimal_places=2)
-    fecha = models.DateField(auto_now_add=True)
+    fecha = models.DateField(default=timezone.localdate, editable=False)
     registrado_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
     creado_en = models.DateTimeField(auto_now_add=True)
 

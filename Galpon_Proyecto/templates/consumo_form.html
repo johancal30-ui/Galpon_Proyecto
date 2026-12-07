@@ -1,558 +1,412 @@
 <!DOCTYPE html>
 <html lang="es">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registro de Consumo - Galpón Proyecto</title>
+    <style>
+        :root {
+            --sol: #F7C948;
+            --naranja: #F29E4C;
+            --naranja-fuerte: #E8892B;
+            --tinta: #3B2412;
+            --suave: #7A5A3A;
+            --fondo: #FFF6E3;
+            --tarjeta: #FFEEDB;
+            --tarjeta-hover: #FFE3C2;
+            --borde: #F0C48A;
+            --cresta: #C0392B;
+            --cresta-claro: #FBE3DF;
+            --exito-claro: #FFF1C2;
+            --radio: 14px;
+            --sombra: 0 10px 28px rgba(150, 90, 30, 0.15);
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 40px 20px;
+            min-height: 100vh;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+            color: var(--tinta);
+            line-height: 1.5;
+            background: linear-gradient(180deg, var(--sol) 0, var(--naranja) 220px, var(--fondo) 220px);
+            background-attachment: scroll;
+        }
+        .container {
+            max-width: 900px;
+            margin: auto;
+            background: var(--tarjeta);
+            border: 2px solid var(--borde);
+            border-radius: var(--radio);
+            box-shadow: var(--sombra);
+            padding: 36px;
+        }
+        h1 {
+            font-family: Rockwell, "Roboto Slab", Georgia, serif;
+            text-align: center;
+            font-size: 1.8rem;
+            margin: 20px 0 8px;
+            color: var(--tinta);
+        }
+        h1::after {
+            content: "";
+            display: block;
+            width: 70px; height: 4px;
+            margin: 14px auto 0;
+            border-radius: 99px;
+            background: linear-gradient(90deg, var(--sol), var(--naranja-fuerte));
+        }
+        h3 {
+            font-family: Rockwell, "Roboto Slab", Georgia, serif;
+            margin: 36px 0 6px;
+            font-size: 1.2rem;
+            display: flex; align-items: center; gap: 8px;
+        }
+        h3::before {
+            content: ""; width: 5px; height: 20px;
+            border-radius: 99px; background: var(--naranja-fuerte);
+        }
+        p { color: var(--suave); }
+
+        .encabezado { text-align: center; margin: 20px 0 4px; }
+        .encabezado h1 { margin: 0 0 8px; }
+        .encabezado p { margin: 0; }
+
+        .volver {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 8px 18px;
+            background: #FFFAF2;
+            color: var(--tinta);
+            font-weight: 700; font-size: .9rem;
+            text-decoration: none;
+            border: 2px solid var(--borde);
+            border-radius: 20px;
+            transition: all .2s ease;
+        }
+        .volver:hover { background: var(--sol); border-color: var(--naranja); transform: translateY(-2px); }
+
+        /* Mensajes */
+        .messages { list-style: none; padding: 0; margin: 16px 0; }
+        .messages li { padding: 12px 16px; border-radius: 10px; margin-bottom: 8px; font-weight: 600; font-size: .92rem; border-left: 5px solid; }
+        .messages .success { background: var(--exito-claro); color: #6B4A00; border-color: var(--naranja-fuerte); }
+        .messages .error { background: var(--cresta-claro); color: #7A1F14; border-color: var(--cresta); }
+        .messages .warning { background: #FFE9B8; color: #6B4A00; border-color: var(--sol); }
+        .error-campo { background: var(--cresta-claro); color: #7A1F14; padding: 10px 14px; border-radius: 10px; margin: 8px 0 0; font-size: .9rem; font-weight: 600; border-left: 5px solid var(--cresta); }
+        .error-campo ul { margin: 6px 0 0; padding-left: 20px; }
+
+        /* Stock por tipo de alimento */
+        .stock-tipos { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 22px 0 4px; }
+        .stock-tipos .titulo { font-weight: 700; font-size: .82rem; color: var(--suave); }
+        .chip { padding: 6px 16px; background: #FFFAF2; border: 2px solid var(--borde); border-radius: 99px; font-weight: 700; font-size: .85rem; color: var(--tinta); }
+        .chip.agotado { background: var(--cresta-claro); border-color: rgba(192, 57, 43, .35); color: #7A1F14; }
+
+        /* Tarjetas de resumen */
+        .kpis { display: flex; gap: 16px; flex-wrap: wrap; margin: 24px 0 0; }
+        .kpi { flex: 1 1 170px; padding: 16px 20px; background: #FFFAF2; border: 2px solid var(--borde); border-left: 6px solid var(--naranja-fuerte); border-radius: var(--radio); }
+        .kpi.sol { border-left-color: var(--sol); }
+        .kpi.verde { border-left-color: #2E7D32; }
+        .kpi p { margin: 0; font-size: .85rem; color: var(--suave); }
+        .kpi .valor { margin-top: 4px; font-size: 1.5rem; font-weight: 800; color: var(--tinta); font-family: Rockwell, "Roboto Slab", Georgia, serif; }
+        .kpi .detalle { margin-top: 2px; font-size: .8rem; }
+
+        /* Vista previa del consumo */
+        .vista-previa { margin-top: 14px; padding: 14px 16px; background: var(--exito-claro); border: 2px solid var(--borde); border-left: 6px solid var(--naranja-fuerte); border-radius: 12px; font-size: .92rem; color: var(--tinta); }
+        .vista-previa[hidden] { display: none; }
+        .vista-previa .linea { margin: 3px 0; color: var(--tinta); }
+        .vista-previa .ok { color: #2E5E1F; font-weight: 700; }
+        .vista-previa .alerta { color: #7A1F14; font-weight: 700; }
+
+        .solo-lector { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+        .icono-campo { margin-right: 6px; }
+        .consejo { margin: 26px 0 4px; padding: 16px 20px; background: #FFFAF2; border: 2px dashed var(--borde); border-radius: var(--radio); color: var(--suave); font-size: .92rem; }
+        .consejo strong { color: var(--tinta); }
+        .ayuda a { color: var(--naranja-fuerte); }
+
+        /* Formulario */
+        form {
+            margin: 24px 0 8px;
+            padding: 24px;
+            background: #FFFAF2;
+            border: 2px solid var(--borde);
+            border-radius: var(--radio);
+        }
+        label { display: block; margin-top: 16px; font-weight: 700; font-size: 0.9rem; color: var(--tinta); }
+        .form-row:first-of-type label { margin-top: 0; }
+        input, select, textarea {
+            width: 100%;
+            padding: 11px 14px;
+            margin-top: 7px;
+            border: 2px solid var(--borde);
+            border-radius: 10px;
+            font-size: .95rem;
+            font-family: inherit;
+            color: var(--tinta);
+            background: #fff;
+            transition: border-color .2s, box-shadow .2s;
+        }
+        input:hover, select:hover { border-color: var(--naranja); }
+        input:focus, select:focus { outline: none; border-color: var(--naranja-fuerte); box-shadow: 0 0 0 4px rgba(242,158,76,.25); }
+        input::placeholder { color: #B79A7C; }
+        input[readonly] { background: var(--tarjeta); cursor: default; }
+        .ayuda { margin: 8px 0 0; font-size: .85rem; font-weight: 600; color: var(--suave); }
+
+        button {
+            display: block;
+            width: 100%;
+            margin-top: 22px;
+            padding: 13px 22px;
+            background: linear-gradient(135deg, var(--sol), var(--naranja-fuerte));
+            color: var(--tinta);
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: .98rem;
+            font-weight: 700;
+            font-family: inherit;
+            text-align: center;
+            box-shadow: 0 6px 16px rgba(232, 137, 43, 0.35);
+            transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
+        }
+        button:hover { filter: brightness(1.05); transform: translateY(-2px); box-shadow: 0 10px 22px rgba(232, 137, 43, 0.45); }
+
+        /* Tabla */
+        .tabla-wrapper { overflow-x: auto; border: 2px solid var(--borde); border-radius: var(--radio); margin-top: 18px; background: #FFFAF2; }
+        table { width: 100%; border-collapse: collapse; font-size: .92rem; min-width: 520px; }
+        th, td { padding: 13px 16px; border-bottom: 1px solid var(--borde); text-align: left; white-space: nowrap; }
+        th { background: var(--tarjeta-hover); font-size: .76rem; text-transform: uppercase; letter-spacing: .7px; color: var(--suave); }
+        tbody tr:hover { background: var(--tarjeta); }
+        tbody tr:last-child td { border-bottom: none; }
+        td:first-child { font-weight: 600; }
+        .vacio { text-align: center; padding: 34px 16px !important; color: var(--suave); font-style: italic; white-space: normal; }
+
+        a:focus-visible, button:focus-visible { outline: 3px solid var(--naranja-fuerte); outline-offset: 3px; }
+
+        /* Celulares */
+        @media (max-width: 600px) {
+            body { padding: 20px 12px; }
+            .container { padding: 22px 16px; }
+            form { padding: 18px; }
+            h1 { font-size: 1.4rem; }
+            th, td { padding: 11px 12px; }
+        }
+    </style>
 {% include "includes/accessibility.html" %}
+</head>
+<body>
+    <div class="container">
+        <a class="volver" href="{% url 'accounts:home' %}">← Volver al inicio</a>
 
-<style>
-    :root {
-        --amarillo: #F7C948;
-        --naranja: #F29E4C;
-        --naranja-fuerte: #E8892B;
-        --cafe: #3B2412;
-        --cafe-suave: #7A5A3A;
-        --crema: #FFF6E3;
-        --durazno: #FFEEDB;
-        --durazno-hover: #FFE3C2;
-        --borde: #F0C48A;
-        --rojo: #C0392B;
-    }
-
-    .registro-alimento {
-        min-height: 100vh;
-        padding: 25px 15px;
-        background: var(--crema);
-        color: var(--cafe);
-    }
-
-    .registro-card {
-        max-width: 850px;
-        margin: auto;
-        background: #FFFAF2;
-        border-radius: 20px;
-        overflow: hidden;
-        box-shadow: 0 8px 22px rgba(139, 84, 20, .13);
-        border: 2px solid var(--borde);
-    }
-    .contenedor-volver {
-    position: absolute;
-    top: 18px;
-    left: 22px;
-    z-index: 5;
-    background: transparent;
-    padding: 0;
-    }
-    .btn-inicio {
-    display: inline-block;
-    padding: 8px 17px;
-    background: #FFFAF2;
-    color: #3B2412 !important;
-    font-size: 13px;
-    font-weight: 700;
-    text-decoration: none !important;
-    border: 1px solid #F0C48A;
-    border-radius: 25px;
-    transition: .25s ease;
-    }
-    
-    .btn-inicio:hover {
-    background: #F7C948;
-    color: #3B2412 !important;
-    transform: translateY(-2px);
-    }
-    /* Encabezado */
-    .registro-header {
-    position: relative;
-    padding: 25px 30px 55px;
-    text-align: center;
-    background: linear-gradient(135deg, #F7C948, #F29E4C);
-    overflow: hidden;
-    .contenedor-volver {
-    position: absolute;
-    top: 18px;
-    left: 22px;
-    z-index: 5;
-    }
-
-    .btn-inicio {
-    display: inline-block;
-    padding: 8px 17px;
-    background: #3B2412;
-    color: #FFF6E3 !important;
-    border-radius: 20px;
-    text-decoration: none !important;
-    font-weight: bold;
-    font-size: 13px;
-    transition: .25s;
-    }   
-
-    .btn-inicio:hover {
-    background: #7A5A3A;
-    color: white !important;
-    transform: translateY(2px);
-    }
-    }
-
-    .registro-header::before {
-        content: "🌿";
-        position: absolute;
-        font-size: 80px;
-        left: 20px;
-        top: 15px;
-        opacity: .25;
-        transform: rotate(-15deg);
-    }
-
-    .registro-header::after {
-        content: "🌾";
-        position: absolute;
-        font-size: 90px;
-        right: 20px;
-        bottom: -15px;
-        opacity: .25;
-        transform: rotate(10deg);
-    }
-
-    .granja-icono {
-        font-size: 70px;
-        display: inline-block;
-        animation: flotar 3s ease-in-out infinite;
-    }
-
-    .registro-header h1 {
-        margin: 10px 0 8px;
-        color: var(--cafe);
-        font-weight: 800;
-        font-size: 2.2rem;
-    }
-
-    .registro-header p {
-        margin: 0;
-        color: var(--cafe-suave);
-        font-size: 1.05rem;
-    }
-
-    /* Contenido */
-    .registro-body {
-        padding: 30px;
-    }
-
-    .mensaje {
-        border-radius: 12px;
-        padding: 15px 18px;
-        margin-bottom: 20px;
-        border: 1px solid var(--borde);
-        background: var(--durazno);
-        color: var(--cafe);
-        box-shadow: 0 4px 12px rgba(139, 84, 20, .07);
-    }
-
-    .campo-alimento {
-        background: var(--durazno);
-        border: 2px solid var(--borde);
-        border-radius: 16px;
-        padding: 22px;
-        margin-bottom: 15px;
-        transition: all .3s ease;
-    }
-
-    .campo-alimento:hover {
-        border-color: var(--naranja);
-        box-shadow: 0 6px 16px rgba(139, 84, 20, .10);
-        transform: translateY(-2px);
-    }
-
-    .campo-icono {
-        font-size: 38px;
-        margin-bottom: 10px;
-    }
-
-    .campo-alimento label {
-        color: var(--cafe);
-        font-weight: 700;
-        font-size: 1.05rem;
-        margin-bottom: 10px;
-    }
-
-    /* CAMBIO: se agregó "select" para que el desplegable tenga el mismo estilo */
-    .campo-alimento input,
-    .campo-alimento select {
-        width: 100%;
-        box-sizing: border-box;
-        padding: 13px 15px;
-        border: 1px solid var(--borde);
-        border-radius: 10px;
-        outline: none;
-        font-size: 1rem;
-        transition: all .3s ease;
-        background: #FFFAF2;
-        color: var(--cafe);
-    }
-
-    .campo-alimento input:focus,
-    .campo-alimento select:focus {
-        border-color: var(--naranja-fuerte);
-        box-shadow: 0 0 0 4px rgba(242, 158, 76, .15);
-    }
-
-    .ayuda {
-        margin-top: 10px;
-        color: var(--cafe-suave);
-        font-size: .9rem;
-    }
-
-    .error-campo {
-        color: var(--rojo);
-        margin-top: 8px;
-        font-size: .9rem;
-        font-weight: 600;
-    }
-
-    /* NUEVO: recuadro de stock por tipo */
-    .stock-tipos {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-        margin-bottom: 18px;
-    }
-
-    .stock-tipo-item {
-        flex: 1 1 140px;
-        background: var(--durazno);
-        border: 1px solid var(--borde);
-        border-left: 4px solid var(--naranja);
-        border-radius: 10px;
-        padding: 10px 14px;
-        font-size: .9rem;
-        color: var(--cafe);
-    }
-
-    .stock-tipo-item strong {
-        display: block;
-        font-size: 1.15rem;
-    }
-
-    /* Botón confirmar */
-    .btn-confirmar {
-        width: 100%;
-        border: none;
-        border-radius: 12px;
-        padding: 15px 20px;
-        margin-top: 15px;
-        background: linear-gradient(135deg, var(--amarillo), var(--naranja));
-        color: var(--cafe);
-        font-size: 1.05rem;
-        font-weight: 700;
-        cursor: pointer;
-        box-shadow: 0 5px 14px rgba(139, 84, 20, .15);
-        transition: all .3s ease;
-    }
-
-    .btn-confirmar:hover {
-        transform: translateY(-2px);
-        background: var(--naranja-fuerte);
-        color: white;
-    }
-
-    .btn-confirmar:active {
-        transform: translateY(0);
-    }
-
-    /* Historial */
-    .historial-consumos {
-        margin-top: 25px;
-        padding: 22px;
-        background: var(--durazno);
-        border: 2px solid var(--borde);
-        border-radius: 16px;
-    }
-
-    .historial-consumos h2 {
-        color: var(--cafe);
-        font-size: 1.3rem;
-        margin-bottom: 15px;
-    }
-
-    .historial-consumos table {
-        width: 100%;
-        border-collapse: collapse;
-        text-align: left;
-        background: #FFFAF2;
-        color: var(--cafe);
-    }
-
-    .historial-consumos th {
-        padding: 12px;
-        background: var(--amarillo);
-        color: var(--cafe);
-    }
-
-    .historial-consumos td {
-        padding: 12px;
-        border-bottom: 1px solid var(--borde);
-    }
-
-    .historial-consumos tbody tr:nth-child(even) {
-        background: var(--crema);
-    }
-
-    .historial-consumos tbody tr:hover {
-        background: var(--durazno-hover);
-    }
-
-    /* Aviso de consumo fuera del rango habitual */
-    .consumo-anomalo { cursor: help; position: relative; }
-    .solo-lector {
-        position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
-        overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
-    }
-    .nota-anomalo {
-        margin: 10px 0 0;
-        color: var(--cafe-suave);
-        font-size: .85rem;
-    }
-
-    /* Decoración inferior */
-    .decoracion-granja {
-        text-align: center;
-        margin-top: 25px;
-        padding: 20px;
-        background: var(--durazno);
-        border: 1px solid var(--borde);
-        border-radius: 15px;
-        color: var(--cafe);
-        font-size: .95rem;
-    }
-
-    .animales {
-        font-size: 28px;
-        letter-spacing: 8px;
-        margin-bottom: 8px;
-    }
-
-    @keyframes flotar {
-        0%, 100% {
-            transform: translateY(0);
-        }
-
-        50% {
-            transform: translateY(-8px);
-        }
-    }
-
-    /* Celulares */
-    @media (max-width: 576px) {
-        .registro-alimento {
-            padding: 15px 10px;
-        }
-
-        .registro-header {
-            padding: 35px 20px 45px;
-        }
-
-        .registro-header h1 {
-            font-size: 1.7rem;
-        }
-
-        .granja-icono {
-            font-size: 55px;
-        }
-
-        .registro-body {
-            padding: 18px;
-        }
-
-        .campo-alimento {
-            padding: 18px;
-        }
-    }
-</style>
-
-<div class="registro-alimento">
-
-    <div class="registro-card">
-
-    <!-- ENCABEZADO -->
-    <div class="registro-header">
-
-        <div class="contenedor-volver">
-            <a href="{% url 'accounts:home' %}" class="btn-inicio">
-                🏠 Volver al inicio
-            </a>
+        <div class="encabezado">
+            <h1>🌾 Registro Diario de Alimento</h1>
+            <p>Lleva el control de la alimentación de tu granja</p>
         </div>
 
-            <div class="granja-icono">
-                🐔
+        <!-- Mensajes de Django -->
+        {% if messages %}
+            <ul class="messages">
+                {% for message in messages %}
+                    <li class="{{ message.tags }}">{{ message }}</li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+
+        <!-- Tarjetas de resumen (los totales los calcula el script de abajo) -->
+        <div class="kpis">
+            <div class="kpi">
+                <p>🌽 Alimento disponible</p>
+                <p class="valor" id="kpi-stock">—</p>
+                <p class="detalle">bultos en total</p>
+            </div>
+            <div class="kpi sol">
+                <p>🐔 Gallinas en la granja</p>
+                <p class="valor" id="kpi-gallinas">—</p>
+                <p class="detalle">sumando todas las etapas</p>
+            </div>
+            <div class="kpi verde">
+                <p>📋 Último consumo</p>
+                {% if registros %}
+                    {% with ultimo=registros.0 %}
+                        <p class="valor">{{ ultimo.bultos_consumidos|floatformat:"-2" }} bultos</p>
+                        <p class="detalle">{{ ultimo.fecha|date:"d/m/Y" }}</p>
+                    {% endwith %}
+                {% else %}
+                    <p class="valor">—</p>
+                    <p class="detalle">todavía sin registros</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Stock por tipo de alimento -->
+        {% if stock_por_tipo %}
+            <div class="stock-tipos">
+                <span class="titulo">Stock por tipo:</span>
+                {% for s in stock_por_tipo %}
+                    <span class="chip{% if s.bultos <= 0 %} agotado{% endif %}" data-nombre="{{ s.tipo }}" data-bultos="{{ s.bultos|stringformat:'f' }}">🌽 {{ s.tipo }}: {{ s.bultos|floatformat:"-2" }} bultos</span>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <h3>Nuevo registro</h3>
+        <form method="post">
+            {% csrf_token %}
+
+            {% if form.errors %}
+                <div class="error-campo">
+                    <strong>⚠️ Revisa los siguientes campos:</strong>
+                    {{ form.errors }}
+                </div>
+            {% endif %}
+
+            <div class="form-row">
+                <label for="{{ form.tipo_alimento.id_for_label }}"><span class="icono-campo">🌽</span>Tipo de alimento:</label>
+                {{ form.tipo_alimento }}
+                <p class="ayuda">Elige de cuál alimento se descontarán los bultos.</p>
+                {% if form.tipo_alimento.errors %}
+                    <div class="error-campo">⚠️ {{ form.tipo_alimento.errors.0 }}</div>
+                {% endif %}
             </div>
 
-            <h1>Registro Diario de Alimento</h1>
+            <div class="form-row">
+                <label for="{{ form.bultos_consumidos.id_for_label }}"><span class="icono-campo">🌾</span>Bultos de alimento consumidos hoy:</label>
+                {{ form.bultos_consumidos }}
+                <p class="ayuda">Registra la cantidad de alimento utilizada durante el día.</p>
+                {% if form.bultos_consumidos.errors %}
+                    <div class="error-campo">⚠️ {{ form.bultos_consumidos.errors.0 }}</div>
+                {% endif %}
+            </div>
 
-            <p>
-                Lleva el control de la alimentación de tu granja 🌱
-            </p>
+            <div class="form-row">
+                <label for="poblacion-visible"><span class="icono-campo">🐔</span>Población de gallinas (según la etapa):</label>
+                <input type="text" id="poblacion-visible" value="Elige un tipo de alimento" readonly>
+                <p class="ayuda">Se calcula automáticamente con las gallinas vivas de la etapa elegida. Si sale 0, regístralas en <a href="{% url 'inventario' %}">Inventario</a>.</p>
+            </div>
 
-        </div>
+            <!-- Vista previa: se llena sola al elegir el tipo y escribir los bultos -->
+            <div class="vista-previa" id="vista-previa" hidden></div>
 
+            {{ poblaciones|json_script:"poblaciones-data" }}
+            <div class="form-row">
+                <label for="{{ form.gallinas_alimentadas.id_for_label }}">Gallinas alimentadas</label>
+                {{ form.gallinas_alimentadas }}
+                <p class="ayuda">La cantidad debe estar dentro de la poblaci?n de la etapa.</p>
+                {% if form.gallinas_alimentadas.errors %}
+                    <div class="error-campo">{{ form.gallinas_alimentadas.errors }}</div>
+                {% endif %}
+            </div>
+            <script>
+            (function () {
+                var datos = {};
+                try {
+                    datos = JSON.parse(document.getElementById('poblaciones-data').textContent) || {};
+                } catch (e) {
+                    datos = {};
+                }
 
-        <!-- CONTENIDO -->
-        <div class="registro-body">
+                var selectTipo = document.getElementById('{{ form.tipo_alimento.id_for_label }}');
+                var campoBultos = document.getElementById('{{ form.bultos_consumidos.id_for_label }}');
+                var poblacionVisible = document.getElementById('poblacion-visible');
+                var campoGallinas = document.getElementById('{{ form.gallinas_alimentadas.id_for_label }}');
+                var vistaPrevia = document.getElementById('vista-previa');
+                var chips = document.querySelectorAll('.stock-tipos .chip');
 
-            <!-- Mensajes de Django -->
-            {% if messages %}
-                {% for message in messages %}
-                    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} mensaje">
-                        {{ message }}
-                    </div>
-                {% endfor %}
-            {% endif %}
+                // Los kilos por bulto y el rango sano salen del modelo (40 kg; 80 a 130 g por gallina)
+                var KILOS_POR_BULTO = 40, MIN_G = 80, MAX_G = 130;
 
-            <!-- NUEVO: STOCK POR TIPO -->
-            {% if stock_por_tipo %}
-                <div class="stock-tipos">
-                    {% for s in stock_por_tipo %}
-                        <div class="stock-tipo-item">
-                            {{ s.tipo }}
-                            <strong>{{ s.bultos|floatformat:"-2" }} bultos</strong>
-                        </div>
-                    {% endfor %}
-                </div>
-            {% endif %}
+                function numero(n) {
+                    return Number(n).toLocaleString('es-CO', { maximumFractionDigits: 2 });
+                }
 
-            <form method="post">
+                // Tarjetas de resumen: suma de todo el stock y de todas las gallinas
+                (function resumen() {
+                    var stock = 0, hayStock = false, gallinas = 0, hayGallinas = false;
+                    chips.forEach(function (c) { stock += parseFloat(c.dataset.bultos) || 0; hayStock = true; });
+                    Object.keys(datos).forEach(function (k) { gallinas += Number(datos[k]) || 0; hayGallinas = true; });
+                    if (hayStock) { document.getElementById('kpi-stock').textContent = numero(stock); }
+                    if (hayGallinas) { document.getElementById('kpi-gallinas').textContent = numero(gallinas); }
+                })();
 
-                {% csrf_token %}
-                {% if form.errors %}
-             <div class="alert alert-danger" style="padding: 12px; margin-bottom: 15px; border-radius: 10px; background: #fff0f0; color: #a12626;"><strong>⚠️ Revisa los siguientes campos:</strong>
-            {{ form.errors }}
-        </div>
-    {% endif %}
+                function stockDelTipo() {
+                    if (!selectTipo || selectTipo.selectedIndex < 0) { return null; }
+                    var nombre = selectTipo.options[selectTipo.selectedIndex].text.trim();
+                    for (var i = 0; i < chips.length; i++) {
+                        if (chips[i].dataset.nombre === nombre) { return parseFloat(chips[i].dataset.bultos) || 0; }
+                    }
+                    return null;
+                }
 
-                <!-- NUEVO: TIPO DE ALIMENTO -->
-                <div class="campo-alimento">
+                function actualizar() {
+                    if (!selectTipo || !poblacionVisible) { return; }
+                    var tipo = selectTipo.value;
 
-                    <div class="campo-icono">🌽</div>
+                    if (!tipo) {
+                        poblacionVisible.value = 'Elige un tipo de alimento';
+                        vistaPrevia.hidden = true;
+                        return;
+                    }
 
-                    <label for="{{ form.tipo_alimento.id_for_label }}">
-                        Tipo de alimento
-                    </label>
+                    var gallinas = Number(datos[tipo]) || 0;
+                    if (campoGallinas) { campoGallinas.max = gallinas; }
+                    var alimentadas = campoGallinas ? Number(campoGallinas.value) : 0;
+                    poblacionVisible.value = numero(gallinas) + ' gallinas';
 
-                    {{ form.tipo_alimento }}
+                    var lineas = [];
+                    var disponible = stockDelTipo();
+                    if (disponible !== null) {
+                        lineas.push('📦 Disponible de este alimento: <strong>' + numero(disponible) + ' bultos</strong>');
+                    }
 
-                    <div class="ayuda">
-                        Elige de cuál alimento se descontarán los bultos.
-                    </div>
+                    var bultos = parseFloat((campoBultos.value || '').replace(',', '.')) || 0;
+                    if (bultos > 0 && disponible !== null && bultos > disponible) {
+                        lineas.push('<span class="alerta">⚠️ Estás registrando más bultos de los que hay disponibles.</span>');
+                    }
+                    if (gallinas <= 0) {
+                        lineas.push('<span class="alerta">⚠️ No hay gallinas en esta etapa. Regístralas primero en Inventario.</span>');
+                    } else if (bultos > 0 && alimentadas > 0 && alimentadas <= gallinas) {
+                        var gramos = (bultos * KILOS_POR_BULTO * 1000) / alimentadas;
+                        var normal = gramos >= MIN_G && gramos <= MAX_G;
+                        lineas.push('🥣 Consumo estimado: <strong>≈ ' + numero(gramos) + ' g por gallina</strong> · ' +
+                            (normal
+                                ? '<span class="ok">✅ dentro del rango normal (' + MIN_G + ' a ' + MAX_G + ' g)</span>'
+                                : '<span class="alerta">⚠️ fuera del rango normal (' + MIN_G + ' a ' + MAX_G + ' g)</span>'));
+                    }
 
-                    {% if form.tipo_alimento.errors %}
-                        <div class="error-campo">
-                            ⚠️ {{ form.tipo_alimento.errors.0 }}
-                        </div>
-                    {% endif %}
+                    vistaPrevia.innerHTML = lineas.map(function (l) { return '<div class="linea">' + l + '</div>'; }).join('');
+                    vistaPrevia.hidden = lineas.length === 0;
+                }
 
-                </div>
+                if (selectTipo) {
+                    selectTipo.addEventListener('change', actualizar);
+                    selectTipo.addEventListener('input', actualizar);
+                }
+                if (campoBultos) { campoBultos.addEventListener('input', actualizar); }
+                if (campoGallinas) { campoGallinas.addEventListener('input', actualizar); }
+                actualizar();
+            })();
+            </script>
 
-                <div class="campo-alimento">
+            <button type="submit">✅ Confirmar registro</button>
+        </form>
 
-                    <div class="campo-icono">🌾
-                    </div>
-
-                    <label for="id_bultos_consumidos">
-                        Bultos de alimento consumidos hoy
-                    </label>
-
-                    {{ form.bultos_consumidos }}
-
-                    <div class="ayuda">
-                        Registra la cantidad de alimento utilizada durante el día.
-                    </div>
-
-                    {% if form.bultos_consumidos.errors %}
-                        <div class="error-campo">
-                            ⚠️ {{ form.bultos_consumidos.errors.0 }}
-                        </div>
-                    {% endif %}
-
-                </div>
-
-<div class="campo-alimento">
-    <div class="campo-icono">🐔</div>
-    <label for="poblacion-visible">Población de gallinas (según la etapa)</label>
-    <input type="text" id="poblacion-visible" value="Elige un tipo de alimento" readonly>
-    <div class="ayuda">Se calcula automáticamente con las gallinas vivas de la etapa elegida.</div>
-</div>
-
-<div class="campo-alimento">
-    <div class="campo-icono">🐓</div>
-    <label for="{{ form.gallinas_alimentadas.id_for_label }}">Gallinas alimentadas</label>
-    {{ form.gallinas_alimentadas }}
-    <div class="ayuda">¿A cuántas gallinas se les dio este alimento? No puede ser mayor que la población de la etapa.</div>
-    {% if form.gallinas_alimentadas.errors %}
-        <div class="error-campo">
-            ⚠️ {{ form.gallinas_alimentadas.errors.0 }}
-        </div>
-    {% endif %}
-</div>
-
-{{ poblaciones|json_script:"poblaciones-data" }}
-<script>
-    const poblaciones = JSON.parse(document.getElementById('poblaciones-data').textContent);
-    const selectTipo = document.getElementById('{{ form.tipo_alimento.id_for_label }}');
-    const poblacionVisible = document.getElementById('poblacion-visible');
-    const gallinas = document.getElementById('{{ form.gallinas_alimentadas.id_for_label }}');
-
-    function actualizarPoblacion() {
-        const tipo = selectTipo.value;
-        poblacionVisible.value = tipo
-            ? poblaciones[tipo] + ' gallinas'
-            : 'Elige un tipo de alimento';
-        // Las gallinas alimentadas no pueden superar la población de la etapa
-        if (tipo) {
-            gallinas.max = poblaciones[tipo];
-            if (!gallinas.value) { gallinas.value = poblaciones[tipo]; }
-        } else {
-            gallinas.removeAttribute('max');
-        }
-    }
-
-    selectTipo.addEventListener('change', actualizarPoblacion);
-    actualizarPoblacion();
-</script>
-
-                <button type="submit" class="btn-confirmar">
-                    ✅ Confirmar Registro
-                </button>
-
-            </form>
-
-<!-- HISTORIAL DE CONSUMOS -->
-<div class="historial-consumos" style="margin-top: 25px; padding: 22px; background: #fbfdf9; border: 2px solid #e3ecd9; border-radius: 18px;">
-
-    <h2 style="color: #245c38; font-size: 1.3rem; margin-bottom: 15px;">
-        📋 Últimos consumos registrados
-    </h2>
-
-    {% if registros %}
-        <div style="overflow-x: auto;" id="tabla-registros">
-            <table style="width: 100%; border-collapse: collapse; text-align: left;">
+        <h3>Últimos consumos registrados</h3>
+        <div class="tabla-wrapper">
+            <table id="tabla-registros">
                 <thead>
-                    <tr style="background: #e8f2df; color: #245c38;">
-                        <th style="padding: 5px;">Fecha</th>
-                        <!-- NUEVO: columna Tipo -->
-                        <th style="padding: 12px;">Tipo</th>
-                        <th style="padding: 12px;">Gallinas</th>
-                        <th style="padding: 12px;">Gallinas alimentadas</th>
-                        <th style="padding: 12px;">Bultos consumidos</th>
-                        <th style="padding: 12px;">Stock restante</th>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Tipo</th>
+                        <th>Gallinas</th><th>Gallinas alimentadas</th>
+                        <th>Bultos consumidos</th>
+                        <th>Stock restante</th>
                     </tr>
                 </thead>
-
                 <tbody>
                     {% for registro in registros %}
-                        <tr style="border-bottom: 1px solid #e3ecd9;">
-                            <td style="padding: 7px;">{{ registro.fecha|date:"d/m/Y" }}</td>
-                            <td style="padding: 12px;">{{ registro.get_tipo_alimento_display|default:"—" }}</td>
-                            <td style="padding: 12px;">{{ registro.poblacion_gallinas }}</td>
-                            <td style="padding: 12px;">{{ registro.gallinas_alimentadas|default:"—" }}</td>
-                            <td style="padding: 12px;">{{ registro.bultos_consumidos|floatformat:"-2" }}{% if registro.es_consumo_anomalo %} <span class="consumo-anomalo" title="{{ registro.consumo_gramos_por_gallina }} g por gallina al día: fuera del rango habitual (80 a 130 g)">⚠️<span class="solo-lector"> Consumo fuera del rango habitual: {{ registro.consumo_gramos_por_gallina }} g por gallina al día</span></span>{% endif %}</td>
-                            <td style="padding: 12px;">
+                        <tr>
+                            <td>{{ registro.fecha|date:"d/m/Y" }}</td>
+                            <td>{{ registro.get_tipo_alimento_display|default:"—" }}</td>
+                            <td>{{ registro.poblacion_gallinas }}</td><td data-campo="gallinas-alimentadas">{{ registro.gallinas_alimentadas|default:"—" }}</td>
+                            <td>{{ registro.bultos_consumidos|floatformat:"-2" }}{% if registro.es_consumo_anomalo %} <span class="consumo-anomalo" title="{{ registro.consumo_gramos_por_gallina }} g por gallina al día: fuera del rango habitual (80 a 130 g)">⚠️<span class="solo-lector"> Consumo fuera del rango habitual: {{ registro.consumo_gramos_por_gallina }} g por gallina al día</span></span>{% endif %}</td>
+                            <td>
                                 {% if registro.tipo_alimento %}
                                     {{ registro.stock_restante|floatformat:"-2" }} bultos
                                 {% else %}
@@ -560,46 +414,22 @@
                                 {% endif %}
                             </td>
                         </tr>
+                    {% empty %}
+                        <tr><td colspan="5" class="vacio">🌱 Todavía no hay consumos registrados.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
-        </div>
-        {% if hay_anomalos %}
+            {% if hay_anomalos %}
             <p class="nota-anomalo">⚠️ Consumo fuera del rango habitual de una gallina ponedora (80 a 130 g por gallina al día). Revisa los bultos y las gallinas de ese registro.</p>
         {% endif %}
-        {% if registros.has_other_pages %}
-        {# Paginación compartida del proyecto (la misma de Ventas y Clientes); solo aparece con más de 20 registros #}
-        <div style="--radio: 14px; --suave: #7A5A3A; --sol: #F7C948;">
-            {% include 'paginacion.html' with pagina=registros rango=rango_paginas ancla='tabla-registros' %}
-        </div>
-        {% endif %}
-    {% else %}
-        <p style="color: #71806b; margin: 0;">
-            🌱 Todavía no hay consumos registrados.
-        </p>
-    {% endif %}
-
-</div>
-
-            <!-- DECORACIÓN -->
-            <div class="decoracion-granja">
-
-                <div class="animales">
-                    🐔 🥚 🌾 🐓 🥚
-                </div>
-
-                <strong>
-                    "Una buena alimentación es el comienzo de una gran producción"
-                </strong>
-
-                <div>
-                    🌱 Cuidando cada detalle de nuestra granja 🌱
-                </div>
-
-            </div>
-
+            {% if registros.has_other_pages %}
+                {% include 'paginacion.html' with pagina=registros rango=rango_paginas ancla='tabla-registros' %}
+            {% endif %}
         </div>
 
+        <div class="consejo">
+            💡 <strong>Consejo:</strong> registra el consumo todos los días. Así el stock de cada alimento y los gramos por gallina se mantienen al día y puedes detectar a tiempo un posible desperdicio.
+        </div>
     </div>
-
-</div>
+</body>
+</html>

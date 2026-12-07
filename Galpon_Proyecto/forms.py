@@ -1,3 +1,4 @@
+from .models import Lote
 import re
 
 from django import forms
@@ -99,6 +100,22 @@ class RegistroConsumoForm(forms.ModelForm):
         self.fields['gallinas_alimentadas'].required = True
         self.fields['gallinas_alimentadas'].error_messages['required'] = (
             'Indica a cuántas gallinas se les dio este alimento.')
+class CantidadInicialLoteForm(forms.ModelForm):
+    class Meta:
+        model = Lote
+        fields = ['cantidad_inicial']
+        labels = {'cantidad_inicial': 'Cantidad inicial de gallinas'}
+
+    def clean_cantidad_inicial(self):
+        cantidad = self.cleaned_data['cantidad_inicial']
+        muertes = self.instance.total_muertes
+        if cantidad < max(1, muertes):
+            raise forms.ValidationError(
+                f'Ingresa al menos {max(1, muertes)} gallinas. '
+                f'El lote tiene {muertes} bajas registradas.'
+            )
+        return cantidad
+
 class FormularioConLote(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -237,6 +254,8 @@ class VentaForm(FechaRegistroForm):
         precio = self.cleaned_data.get('precio_unitario')
         if precio is None or precio <= 0:
             raise forms.ValidationError('El precio debe ser mayor a cero.')
+        if precio != precio.to_integral_value():
+            raise forms.ValidationError('Ingresa el precio en pesos colombianos enteros.')
         return precio
 
 

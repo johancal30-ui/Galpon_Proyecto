@@ -2,8 +2,8 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Registro de Vacunación - Galpón Proyecto</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Esquema de Vacunación - Galpón Proyecto</title>
     <style>
         :root {
             --sol: #F7C948;
@@ -12,314 +12,391 @@
             --tinta: #3B2412;
             --suave: #7A5A3A;
             --fondo: #FFF6E3;
-            --blanco: #FFFFFF;
-            --borde: #F0C48A;
             --tarjeta: #FFEEDB;
-            --rojo: #C0392B;
-            --verde: #28a745;
-            --azul: #17a2b8;
+            --tarjeta-hover: #FFE3C2;
+            --borde: #F0C48A;
+            --cresta: #C0392B;
+            --cresta-claro: #FBE3DF;
+            --exito-claro: #FFF1C2;
+            --radio: 14px;
+            --sombra: 0 10px 28px rgba(150, 90, 30, 0.15);
         }
         * { box-sizing: border-box; }
         body {
             margin: 0;
-            font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-            background: linear-gradient(180deg, var(--sol) 0%, var(--naranja) 100%);
-            min-height: 100vh;
             padding: 40px 20px;
+            min-height: 100vh;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
             color: var(--tinta);
+            line-height: 1.5;
+            background: linear-gradient(180deg, var(--sol) 0, var(--naranja) 220px, var(--fondo) 220px);
+            background-attachment: scroll;
         }
-        .contenedor-principal {
-            max-width: 1200px;
-            margin: 0 auto;
-            background: var(--fondo);
-            border-radius: 24px;
-            box-shadow: 0 10px 30px rgba(139, 84, 20, 0.15);
-            padding: 40px;
+        .container {
+            max-width: 900px;
+            margin: auto;
+            background: var(--tarjeta);
+            border: 2px solid var(--borde);
+            border-radius: var(--radio);
+            box-shadow: var(--sombra);
+            padding: 36px;
         }
-        .cabecera {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border-bottom: 2px solid var(--borde);
-            padding-bottom: 25px;
-            margin-bottom: 30px;
-            flex-wrap: wrap;
-            gap: 20px;
-        }
-        .titulo h1 {
+        h1 {
             font-family: Rockwell, "Roboto Slab", Georgia, serif;
-            font-size: 2.2rem;
-            margin: 0;
-            color: var(--tinta);
-        }
-        .titulo p {
-            margin: 5px 0 0;
-            color: var(--suave);
-            font-size: 1.1rem;
-        }
-        .btn-volver {
-            display: inline-block;
-            color: var(--tinta);
-            text-decoration: none;
-            font-weight: 700;
-            border: 2px solid var(--tinta);
-            padding: 8px 20px;
-            border-radius: 30px;
-            margin-bottom: 20px;
-            transition: all 0.2s;
-        }
-        .btn-volver:hover {
-            background: var(--tinta);
-            color: var(--fondo);
-        }
-        .btn-registrar {
-            background: var(--naranja-fuerte);
-            color: white;
-            text-decoration: none;
-            font-weight: 700;
-            font-size: 1.1rem;
-            padding: 14px 30px;
-            border-radius: 30px;
-            box-shadow: 0 4px 10px rgba(232, 137, 43, 0.4);
-            transition: transform 0.2s, box-shadow 0.2s;
-        }
-        .btn-registrar:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 15px rgba(232, 137, 43, 0.6);
-        }
-        
-        .tarjetas-resumen {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 20px;
-            margin-bottom: 30px;
-        }
-        .tarjeta-stat {
-            background: var(--blanco);
-            border: 2px solid var(--borde);
-            border-radius: 16px;
-            padding: 20px;
             text-align: center;
-        }
-        .tarjeta-stat h3 {
-            margin: 0 0 10px 0;
-            font-size: 0.95rem;
-            color: var(--suave);
-            font-weight: 700;
-            text-transform: uppercase;
-        }
-        .tarjeta-stat .numero {
-            font-size: 2.2rem;
-            font-weight: 800;
-            margin: 0;
+            font-size: 1.8rem;
+            margin: 20px 0 8px;
             color: var(--tinta);
         }
-        .tarjeta-stat .numero.alert { color: var(--rojo); }
-        .tarjeta-stat .numero.ok { color: var(--verde); }
-        
-        .tarjeta-inventario {
-            background: var(--tarjeta);
-            border: 2px solid var(--naranja-fuerte);
-        }
-
-        .alerta {
-            padding: 15px 20px;
-            border-radius: 12px;
-            margin-bottom: 20px;
-            font-weight: 600;
-        }
-        .alerta-success { background: #d4edda; color: #155724; border-left: 5px solid #28a745; }
-        .alerta-warning { background: #fff3cd; color: #856404; border-left: 5px solid #ffc107; }
-        .alerta-info { background: #d1ecf1; color: #0c5460; border-left: 5px solid #17a2b8; }
-
-        .tabla-contenedor {
-            background: var(--blanco);
-            border-radius: 16px;
-            border: 2px solid var(--borde);
-            overflow: hidden;
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            text-align: left;
-        }
-        th {
-            background: var(--tarjeta);
-            padding: 16px;
-            font-weight: 800;
-            color: var(--tinta);
-            border-bottom: 2px solid var(--borde);
-            text-transform: uppercase;
-            font-size: 0.85rem;
-            letter-spacing: 0.5px;
-        }
-        td {
-            padding: 16px;
-            border-bottom: 1px solid var(--borde);
-            vertical-align: middle;
-        }
-        tr:last-child td { border-bottom: none; }
-        tr:hover { background: #FFFDF9; }
-        
-        .badge {
-            padding: 6px 12px;
-            border-radius: 20px;
-            font-size: 0.85rem;
-            font-weight: 700;
-        }
-        .bg-success { background: #d4edda; color: #155724; }
-        .bg-warning { background: #fff3cd; color: #856404; }
-        
-        .vacuna-tag {
-            display: inline-block;
-            font-size: 0.8rem;
-            padding: 4px 12px;
-            border-radius: 20px;
-            font-weight: 700;
-            background: #e2f0d9;
-            color: #2b542c;
-        }
-
-        /* --- ESTILOS DE LOS BOTONES DE ACCIÓN (EMOJIS) --- */
-        .acciones-grupo {
-            display: flex;
-            gap: 8px;
-        }
-        a.accion {
-            display: inline-block;
-            padding: 8px 12px;
+        h1::after {
+            content: "";
+            display: block;
+            width: 70px; height: 4px;
+            margin: 14px auto 0;
             border-radius: 99px;
-            font-size: 1.1rem;
-            text-decoration: none;
+            background: linear-gradient(90deg, var(--sol), var(--naranja-fuerte));
+        }
+        h3 {
+            font-family: Rockwell, "Roboto Slab", Georgia, serif;
+            margin: 36px 0 6px;
+            font-size: 1.4rem;
+            display: flex; align-items: center; gap: 8px;
+        }
+        h3::before {
+            content: ""; width: 5px; height: 20px;
+            border-radius: 99px; background: var(--naranja-fuerte);
+        }
+        p { color: var(--suave); }
+        .ayuda { margin: 8px 0 0; font-size: .92rem; font-weight: 600; color: var(--suave); }
+
+        .encabezado { text-align: center; margin: 20px 0 4px; }
+        .encabezado h1 { margin: 0 0 8px; }
+        .encabezado p { margin: 0; }
+
+        .volver {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 8px 18px;
+            background: #FFFAF2;
             color: var(--tinta);
-            background: var(--tarjeta);
-            border: 1px solid var(--borde);
-            margin-right: 6px;
-            transition: all .18s ease;
-            line-height: 1;
+            font-weight: 700; font-size: 1rem;
+            text-decoration: none;
+            border: 2px solid var(--borde);
+            border-radius: 20px;
+            transition: all .2s ease;
+        }
+        .volver:hover { background: var(--sol); border-color: var(--naranja); transform: translateY(-2px); }
+
+        .messages { list-style: none; padding: 0; margin: 16px 0; }
+        .messages li { padding: 12px 16px; border-radius: 10px; margin-bottom: 8px; font-weight: 600; font-size: 1rem; border-left: 5px solid; }
+        .messages .success { background: var(--exito-claro); color: #6B4A00; border-color: var(--naranja-fuerte); }
+        .messages .error { background: var(--cresta-claro); color: #7A1F14; border-color: var(--cresta); }
+        .messages .warning { background: #FFE9B8; color: #6B4A00; border-color: var(--sol); }
+        .messages .info { background: #FFFAF2; color: var(--tinta); border-color: var(--borde); }
+        .error-campo { background: var(--cresta-claro); color: #7A1F14; padding: 10px 14px; border-radius: 10px; margin: 8px 0 0; font-size: .98rem; font-weight: 600; border-left: 5px solid var(--cresta); }
+        .error-campo ul { margin: 0; padding-left: 18px; }
+
+        form {
+            margin: 24px 0 8px;
+            padding: 24px;
+            background: #FFFAF2;
+            border: 2px solid var(--borde);
+            border-radius: var(--radio);
+        }
+        label { display: block; margin-top: 18px; font-weight: 700; font-size: 1.02rem; color: var(--tinta); }
+        .form-row:first-of-type label { margin-top: 0; }
+        input, select, textarea {
+            width: 100%;
+            padding: 11px 14px;
+            margin-top: 7px;
+            border: 2px solid var(--borde);
+            border-radius: 10px;
+            font-size: 1.05rem;
+            font-family: inherit;
+            color: var(--tinta);
+            background: #fff;
+            transition: border-color .2s, box-shadow .2s;
+        }
+        textarea { resize: vertical; min-height: 90px; }
+        input:hover, select:hover, textarea:hover { border-color: var(--naranja); }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: var(--naranja-fuerte); box-shadow: 0 0 0 4px rgba(242,158,76,.25); }
+        input::placeholder, textarea::placeholder { color: #B79A7C; }
+
+        button, .btn {
+            display: inline-block;
+            margin-top: 22px;
+            padding: 13px 22px;
+            background: linear-gradient(135deg, var(--sol), var(--naranja-fuerte));
+            color: var(--tinta);
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 1.08rem;
+            font-weight: 700;
+            font-family: inherit;
+            text-decoration: none;
             text-align: center;
+            box-shadow: 0 6px 16px rgba(232, 137, 43, 0.35);
+            transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
         }
-        a.accion:hover { 
-            background: var(--naranja); 
-            transform: translateY(-2px); 
-        }
-        a.accion.eliminar { 
-            color: #7A1F14; 
-            background: var(--rojo); 
-            border-color: rgba(192, 57, 43, .3); 
-        }
-        a.accion.eliminar:hover { 
-            background: #a32e22; 
+        button:hover, .btn:hover { filter: brightness(1.05); transform: translateY(-2px); box-shadow: 0 10px 22px rgba(232, 137, 43, 0.45); }
+        .btn-peligro { background: linear-gradient(135deg, #E5604F, var(--cresta)); color: #fff; box-shadow: 0 6px 16px rgba(192, 57, 43, 0.35); }
+        .btn-gris { background: #FFFAF2; color: var(--tinta); border: 2px solid var(--borde); box-shadow: none; }
+        .acciones-form { display: flex; gap: 12px; flex-wrap: wrap; }
+        .acciones-form button, .acciones-form .btn { flex: 1 1 180px; }
+
+        a:focus-visible, button:focus-visible { outline: 3px solid var(--naranja-fuerte); outline-offset: 3px; }
+
+        .container { max-width: 1200px; }
+        .barra-acciones { text-align: center; margin: 18px 0 0; }
+        .barra-acciones .btn { margin-top: 0; padding: 14px 30px; font-size: 1.1rem; }
+
+        .kpis { display: flex; gap: 16px; flex-wrap: wrap; margin: 26px 0; }
+        .kpi { flex: 1 1 190px; padding: 18px 22px; background: #FFFAF2; border: 2px solid var(--borde); border-left: 6px solid var(--naranja-fuerte); border-radius: var(--radio); }
+        .kpi.sol { border-left-color: var(--sol); }
+        .kpi.rojo { border-left-color: var(--cresta); }
+        .kpi.verde { border-left-color: #2E7D32; }
+        .kpi.cafe { border-left-color: var(--suave); }
+        .kpi p { margin: 0; font-size: 1rem; color: var(--suave); }
+        .kpi .valor { margin-top: 4px; font-size: 2rem; font-weight: 800; color: var(--tinta); font-family: Rockwell, "Roboto Slab", Georgia, serif; line-height: 1.2; }
+        .kpi.rojo .valor { color: var(--cresta); }
+        .kpi.verde .valor { color: #2E7D32; }
+        .kpi .nota { margin-top: 4px; font-size: .92rem; color: var(--suave); }
+
+        .panel { margin: 8px 0 0; padding: 20px 22px; background: #FFFAF2; border: 2px solid var(--borde); border-radius: var(--radio); }
+        .panel[hidden] { display: none; }
+        .fila-vac { display: grid; grid-template-columns: 210px 1fr 70px; gap: 14px; align-items: center; margin: 12px 0; font-size: 1.02rem; }
+        .fila-vac .nombre { font-weight: 700; color: var(--tinta); }
+        .fila-vac .pista { height: 16px; background: var(--tarjeta-hover); border-radius: 99px; overflow: hidden; border: 1px solid var(--borde); }
+        .fila-vac .relleno { height: 100%; width: 0; border-radius: 99px; transition: width .6s ease; }
+        .fila-vac .cifra { font-weight: 800; text-align: right; color: var(--tinta); font-size: 1.1rem; }
+
+        .tabla-wrapper { overflow-x: auto; border: 2px solid var(--borde); border-radius: var(--radio); margin-top: 18px; background: #FFFAF2; }
+        table { width: 100%; border-collapse: collapse; font-size: 1rem; min-width: 900px; }
+        th, td { padding: 14px 12px; border-bottom: 1px solid var(--borde); text-align: left; white-space: nowrap; }
+        th { background: var(--tarjeta-hover); font-size: .85rem; text-transform: uppercase; letter-spacing: .7px; color: var(--suave); }
+        tbody tr:hover { background: var(--tarjeta); }
+        tbody tr:last-child td { border-bottom: none; }
+        td.cantidad { font-size: 1.15rem; font-weight: 800; }
+
+        .vacuna-tag { display: inline-block; font-size: .95rem; padding: 5px 14px; border-radius: 99px; font-weight: 700; background: #E5F3DF; color: #2B542C; border: 1px solid rgba(46, 125, 50, .3); }
+        .vacuna-tag::before { content: "💉 "; }
+
+        .estado { display: inline-flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+        .badge { display: inline-block; padding: 5px 14px; border-radius: 99px; font-size: .92rem; font-weight: 700; }
+        .bg-success { background: #E5F3DF; color: #2B542C; border: 1px solid rgba(46, 125, 50, .3); }
+        .bg-success::before { content: "✅ "; }
+        .bg-warning { background: #FFF1C2; color: #6B4A00; border: 1px solid rgba(247, 201, 72, .7); }
+        .bg-warning::before { content: "⏰ "; }
+        .bg-warning.vencido { background: var(--cresta-claro); color: #7A1F14; border-color: rgba(192, 57, 43, .35); }
+        .bg-warning.vencido::before { content: "⚠️ "; }
+        .bg-warning.pronto { background: #FFE0B8; color: #8A4B00; border-color: rgba(232, 137, 43, .5); }
+        .cuenta { font-size: .88rem; font-weight: 700; color: var(--suave); padding-left: 4px; }
+        .cuenta.vencido { color: var(--cresta); }
+
+        .acciones-grupo { display: flex; gap: 8px; }
+        a.accion { display: inline-block; padding: 9px 14px; border-radius: 99px; font-size: 1.25rem; text-decoration: none; color: var(--tinta); background: var(--exito-claro); border: 1px solid var(--borde); transition: all .18s ease; line-height: 1; }
+        a.accion:hover { background: var(--naranja); transform: translateY(-2px); }
+        a.accion.eliminar { color: #7A1F14; background: var(--cresta-claro); border-color: rgba(192, 57, 43, .3); }
+        a.accion.eliminar:hover { background: var(--cresta); color: #fff; }
+
+        .vacio { text-align: center; padding: 44px 16px; color: var(--suave); }
+        .vacio .gran { font-size: 3.2rem; margin-bottom: 6px; }
+        .vacio p { margin: 0 0 18px; font-size: 1.15rem; }
+        .vacio .btn { margin-top: 0; }
+
+        .consejo { margin: 26px 0 4px; padding: 16px 20px; background: #FFFAF2; border: 2px dashed var(--borde); border-radius: var(--radio); color: var(--suave); font-size: 1rem; }
+        .consejo strong { color: var(--tinta); }
+
+        @media (max-width: 760px) {
+            .tabla-wrapper { border: none; background: transparent; overflow: visible; margin-top: 12px; }
+            table, thead, tbody, tr, td { display: block; min-width: 0; }
+            table { min-width: 0; }
+            thead { display: none; }
+            tbody tr { margin: 0 0 14px; padding: 6px 16px; background: #FFFAF2; border: 2px solid var(--borde); border-radius: var(--radio); }
+            tbody tr:hover { background: #FFFAF2; }
+            td { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1px dashed var(--borde); white-space: normal; text-align: right; }
+            td:last-child { border-bottom: none; }
+            td::before { content: attr(data-label); font-weight: 700; color: var(--suave); text-align: left; flex: 0 0 38%; }
+            .estado { align-items: flex-end; }
+            .fila-vac { grid-template-columns: 1fr 60px; }
+            .fila-vac .pista { grid-column: 1 / -1; order: 3; }
         }
 
-        @media (max-width: 900px) {
-            .contenedor-principal { padding: 20px; }
-            .cabecera { flex-direction: column; align-items: flex-start; }
-            .tabla-contenedor { overflow-x: auto; }
+        @media (max-width: 600px) {
+            body { padding: 20px 12px; }
+            .container { padding: 22px 16px; }
+            form { padding: 18px; }
+            h1 { font-size: 1.4rem; }
+
         }
     </style>
 {% include "includes/accessibility.html" %}
 </head>
 <body>
+    <div class="container">
+        <a class="volver" href="{% url 'accounts:home' %}">← Volver al inicio</a>
 
-<div class="contenedor-principal">
-    <a href="{% url 'accounts:home' %}" class="btn-volver">← Volver al inicio</a>
-    
-    <div class="cabecera">
-        <div class="titulo">
+        <div class="encabezado">
             <h1>💉 Esquema de Vacunación</h1>
             <p>Control sanitario y seguimiento de dosis por lote</p>
         </div>
-        <a href="{% url 'vacunacion_registrar' %}" class="btn-registrar">+ Registrar Vacunación</a>
-    </div>
 
-    {% if messages %}
-        {% for message in messages %}
-            <div class="alerta alerta-{{ message.tags }}">
-                {{ message }}
-            </div>
-        {% endfor %}
-    {% endif %}
-
-    <div class="tarjetas-resumen">
-        <div class="tarjeta-stat tarjeta-inventario">
-            <h3>Inventario Inicial</h3>
-            <p class="numero">{{ total_inicial_global }}</p>
-        </div>
-        
-        <div class="tarjeta-stat">
-            <h3>Aves Actuales</h3>
-            <p class="numero">{{ total_actual_global }}</p>
+        <div class="barra-acciones">
+            <a href="{% url 'vacunacion_registrar' %}" class="btn">+ Registrar Vacunación</a>
         </div>
 
-        <div class="tarjeta-stat">
-            <h3>Total Vacunadas</h3>
-            <p class="numero ok">{{ total_vacunadas_global }}</p>
-        </div>
-
-        <div class="tarjeta-stat">
-            <h3>Sin Vacunar</h3>
-            <p class="numero alert">{{ gallinas_sin_vacunar }}</p>
-        </div>
-    </div>
-
-    <div class="tabla-contenedor" id="tabla-registros">
-        <table>
-            <thead>
-                <tr>
-                    <th>Fecha</th>
-                    <th>Lote</th>
-                    <th>Vacuna</th>
-                    <th>Vacunadas</th>
-                    <th>Estado / Refuerzo</th>
-                    <th>Registrado por</th>
-                    <th>Acciones</th> <!-- NUEVA COLUMNA -->
-                </tr>
-            </thead>
-            <tbody>
-                {% for reg in registros %}
-                <tr>
-                    <td><strong>{{ reg.fecha_aplicacion|date:"d M Y" }}</strong></td>
-                    <td>{{ reg.lote }}</td>
-                    <td>
-                        <span class="vacuna-tag">{{ reg.get_vacuna_display }}</span>
-                    </td>
-                    <td><strong>{{ reg.gallinas_vacunadas }}</strong></td>
-                    <td>
-                        {% if reg.requiere_refuerzo %}
-                            <span class="badge bg-warning">Refuerzo: {{ reg.fecha_proximo_refuerzo|date:"d M Y" }}</span>
-                        {% else %}
-                            <span class="badge bg-success">Completada</span>
-                        {% endif %}
-                    </td>
-                    <td>{{ reg.registrado_por }}</td>
-                                       <td>
-                        <!-- BOTONES DE EDITAR Y ELIMINAR (CORREGIDOS) -->
-                        <div class="acciones-grupo">
-                            <a class="accion editar" href="{% url 'vacunacion_editar' reg.id %}" title="Editar">📝</a>
-                            {% if user.is_superuser %}
-                                <a class="accion eliminar" href="{% url 'vacunacion_eliminar' reg.id %}" title="Eliminar">🗑️</a>
-                            {% endif %}
-                        </div>
-                    </td>
-                </tr>
-                {% empty %}
-                <tr>
-                    <td colspan="7" style="text-align: center; padding: 40px; color: var(--suave);">
-                        <em>Todavía no hay registros de vacunación.</em>
-                    </td>
-                </tr>
+        {% if messages %}
+            <ul class="messages">
+                {% for message in messages %}
+                    <li class="{{ message.tags }}">{{ message }}</li>
                 {% endfor %}
-            </tbody>
-        </table>
-    </div>
-    {% if registros.has_other_pages %}
-        {# Paginación compartida del proyecto (la misma de Ventas y Clientes); solo aparece con más de 20 registros #}
-        <div style="--radio: 14px; --suave: #7A5A3A; --sol: #F7C948;">
-            {% include 'paginacion.html' with pagina=registros rango=rango_paginas ancla='tabla-registros' %}
-        </div>
+            </ul>
         {% endif %}
-</div>
 
+        <!-- TARJETAS DE RESUMEN -->
+        <div class="kpis">
+            <div class="kpi">
+                <p>🐔 Inventario inicial</p>
+                <p class="valor">{{ total_inicial_global }}</p>
+            </div>
+            <div class="kpi sol">
+                <p>🐣 Aves actuales</p>
+                <p class="valor">{{ total_actual_global }}</p>
+            </div>
+            <div class="kpi verde">
+                <p>✅ Total vacunadas</p>
+                <p class="valor">{{ total_vacunadas_global }}</p>
+            </div>
+            <div class="kpi rojo">
+                <p>⚠️ Sin vacunar</p>
+                <p class="valor">{{ gallinas_sin_vacunar }}</p>
+            </div>
+            <div class="kpi cafe" id="kpi-refuerzos" hidden>
+                <p>⏰ Refuerzos por aplicar</p>
+                <p class="valor" id="num-refuerzos">0</p>
+                <p class="nota" id="nota-refuerzos"></p>
+            </div>
+        </div>
+
+        {% if registros %}
+            <!-- DOSIS POR VACUNA (se arma sola con los registros de la tabla) -->
+            <h3>Vacunadas por tipo de vacuna</h3>
+            <div class="panel" id="panel-vacunas" hidden></div>
+        {% endif %}
+
+        <h3>Registros de vacunación</h3>
+        {% if registros %}
+            <div class="tabla-wrapper">
+                <table id="tabla-registros">
+                    <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Lote</th>
+                            <th>Vacuna</th>
+                            <th>Vacunadas</th>
+                            <th>Estado / Refuerzo</th>
+                            <th>Registrado por</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for reg in registros %}
+                        <tr data-vacuna="{{ reg.get_vacuna_display }}" data-cantidad="{{ reg.gallinas_vacunadas|default:0|stringformat:'d' }}">
+                            <td data-label="Fecha"><strong>{{ reg.fecha_aplicacion|date:"d M Y" }}</strong></td>
+                            <td data-label="Lote">{{ reg.lote }}</td>
+                            <td data-label="Vacuna"><span class="vacuna-tag">{{ reg.get_vacuna_display }}</span></td>
+                            <td data-label="Vacunadas" class="cantidad">{{ reg.gallinas_vacunadas }}</td>
+                            <td data-label="Estado">
+                                <div class="estado">
+                                {% if reg.requiere_refuerzo %}
+                                    <span class="badge bg-warning" data-refuerzo="{{ reg.fecha_proximo_refuerzo|date:'Y-m-d' }}">Refuerzo: {{ reg.fecha_proximo_refuerzo|date:"d M Y" }}</span>
+                                {% else %}
+                                    <span class="badge bg-success">Completada</span>
+                                {% endif %}
+                                </div>
+                            </td>
+                            <td data-label="Registrado por">{{ reg.registrado_por|default:"—" }}</td>
+                            <td data-label="Acciones">
+                                <div class="acciones-grupo">
+                                    <a class="accion editar" href="{% url 'vacunacion_editar' reg.id %}" title="Editar">📝</a>
+                                    {% if user.is_superuser %}
+                                        <a class="accion eliminar" href="{% url 'vacunacion_eliminar' reg.id %}" title="Eliminar">🗑️</a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% if registros.has_other_pages %}
+                {% include 'paginacion.html' with pagina=registros rango=rango_paginas ancla='tabla-registros' %}
+            {% endif %}
+            </div>
+        {% else %}
+            <div class="tabla-wrapper">
+                <div class="vacio">
+                    <div class="gran">💉</div>
+                    <p>Todavía no hay registros de vacunación.</p>
+                    <a href="{% url 'vacunacion_registrar' %}" class="btn">Registrar la primera</a>
+                </div>
+            </div>
+        {% endif %}
+
+        <div class="consejo">
+            💡 <strong>Consejo:</strong> cuando una vacuna lleve refuerzo, márcalo al registrar. Aquí verás cuántos días faltan y se pondrá en rojo si ya se pasó la fecha.
+        </div>
+    </div>
+
+    <script>
+    (function () {
+        function numero(n) { return Number(n).toLocaleString('es-CO', { maximumFractionDigits: 0 }); }
+        var colores = ['#E8892B', '#2E7D32', '#C0392B', '#7A5A3A', '#F7C948', '#B07CC6', '#17A2B8'];
+
+        // Vacunadas por tipo de vacuna
+        var filas = document.querySelectorAll('tbody tr[data-vacuna]');
+        var panel = document.getElementById('panel-vacunas');
+        if (panel && filas.length) {
+            var sumas = {};
+            filas.forEach(function (f) {
+                var k = f.dataset.vacuna;
+                sumas[k] = (sumas[k] || 0) + (parseFloat(f.dataset.cantidad) || 0);
+            });
+            var lista = Object.keys(sumas).map(function (k) { return { nombre: k, total: sumas[k] }; });
+            lista.sort(function (a, b) { return b.total - a.total; });
+            var maximo = lista[0].total || 1;
+            panel.innerHTML = lista.map(function (c, i) {
+                return '<div class="fila-vac">' +
+                    '<span class="nombre">💉 ' + c.nombre + '</span>' +
+                    '<div class="pista"><div class="relleno" style="background:' + colores[i % colores.length] + ';width:' + ((c.total / maximo) * 100) + '%"></div></div>' +
+                    '<span class="cifra">' + numero(c.total) + '</span></div>';
+            }).join('');
+            panel.hidden = false;
+        }
+
+        // Cuenta regresiva de los refuerzos
+        var hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+        var porAplicar = 0, vencidos = 0;
+        document.querySelectorAll('[data-refuerzo]').forEach(function (b) {
+            var p = (b.dataset.refuerzo || '').split('-');
+            if (p.length !== 3) { return; }
+            var fecha = new Date(+p[0], +p[1] - 1, +p[2]);
+            var dias = Math.round((fecha - hoy) / 86400000);
+            var txt, clase = '';
+            if (dias < 0) { txt = 'Vencido hace ' + (-dias) + (dias === -1 ? ' día' : ' días'); clase = 'vencido'; vencidos++; }
+            else if (dias === 0) { txt = 'Es hoy'; clase = 'pronto'; }
+            else { txt = 'Faltan ' + dias + (dias === 1 ? ' día' : ' días'); if (dias <= 3) { clase = 'pronto'; } }
+            if (clase) { b.classList.add(clase); }
+            var s = document.createElement('span');
+            s.className = 'cuenta ' + clase; s.textContent = txt;
+            b.parentNode.appendChild(s);
+            porAplicar++;
+        });
+        if (porAplicar > 0) {
+            document.getElementById('kpi-refuerzos').hidden = false;
+            document.getElementById('num-refuerzos').textContent = porAplicar;
+            document.getElementById('nota-refuerzos').textContent = vencidos ? (vencidos + (vencidos === 1 ? ' vencido' : ' vencidos')) : 'Ninguno vencido';
+        }
+    })();
+    </script>
 </body>
 </html>

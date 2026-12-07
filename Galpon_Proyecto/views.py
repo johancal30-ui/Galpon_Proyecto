@@ -1,10 +1,11 @@
+from .forms import CantidadInicialLoteForm
 from copy import copy
 from django.forms import Select
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test 
-from django.db.models import Sum, Avg, Q
-from decimal import Decimal, InvalidOperation
+from django.db.models import Sum, Avg, BigIntegerField, Q
+from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
 from django.utils.http import urlencode
 from .models import Cliente, Abono, TipoCubeta
 from .models import ProduccionTipo, NOMBRE_SIN_CLASIFICAR, recalcular_tipos, actualizar_totales, sobrantes_antes
@@ -16,7 +17,7 @@ from .forms import (RegistroConsumoForm, RegistroMortalidadForm,VentaForm, Alime
 from django.db import transaction#creado por johan para descargar reporte excel:
 from datetime import date
 from django.db.models import Sum
-from django.db.models.functions import ExtractMonth
+from django.db.models.functions import ExtractMonth, Cast, Round
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.http import require_POST
 from .reportes import construir_reporte
@@ -326,7 +327,11 @@ def precios_cubeta(request):
             escrito[t.id] = texto
             try:
                 try:
-                    precio = convertir_numero(texto).quantize(Decimal('0.01'))
+                    precio = convertir_numero(texto)
+                    if precio != precio.to_integral_value():
+                        messages.error(request, f'Ingresa el precio de {t.nombre} en pesos colombianos enteros.')
+                        hay_error = True
+                        continue
                 except ValueError:
                     raise InvalidOperation
                 if not precio.is_finite() or precio <= 0:
@@ -409,7 +414,18 @@ def registrar_consumo(request):
 
 # MORTALIDAD (JEFFRY)
 @login_required
-def mortalidad_lista(request):
+@require_POST
+@transaction.atomic
+def editar_cantidad_inicial(request, pk):
+    lote = get_object_or_404(Lote.objects.select_for_update(), pk=pk)
+    form = CantidadInicialLoteForm(request.POST, instance=lote, prefix=f'lote-{pk}')
+    if form.is_valid():
+        lote.save(update_fields=['cantidad_inicial'])
+        messages.success(request, f'Cantidad inicial actualizada para {lote.nombre}.')
+        return redirect('mortalidad_lista')
+    return mostrar_mortalidad(request, form)
+
+def mostrar_mortalidad(request, form_lote=None):
     todos = RegistroMortalidad.objects.select_related('lote', 'registrado_por').order_by('-fecha', '-id')
     total_cantidad = todos.aggregate(Sum('cantidad'))['cantidad__sum'] or 0
     lotes_afectados = todos.values('lote').distinct().count()
@@ -424,7 +440,13 @@ def mortalidad_lista(request):
     total_inicial_global = Lote.objects.aggregate(t=Sum('cantidad_inicial'))['t'] or 0
     total_actual_global = total_inicial_global - (RegistroMortalidad.objects.aggregate(t=Sum('cantidad'))['t'] or 0)
 
+    formularios_lotes = [
+        form_lote if form_lote is not None and form_lote.instance.pk == lote.pk
+        else CantidadInicialLoteForm(instance=lote, prefix=f'lote-{lote.pk}')
+        for lote in Lote.objects.order_by('nombre', 'pk')
+    ]
     return render(request, 'mortalidad.html', {
+        'formularios_lotes': formularios_lotes,
         'registros': registros,
         'rango_paginas': paginator.get_elided_page_range(registros.number, on_each_side=1, on_ends=1),
         'total_cantidad': total_cantidad,
@@ -433,6 +455,11 @@ def mortalidad_lista(request):
         'total_inicial_global': total_inicial_global,  # <-- Nuevo
         'total_actual_global': total_actual_global,    # <-- Nuevo
     })
+
+@login_required
+def mortalidad_lista(request):
+    return mostrar_mortalidad(request)
+
 
 @login_required
 def mortalidad_registrar(request):
@@ -754,6 +781,8 @@ def validar_alimento(post):
         costo = leer_decimal_co(costo)
     except ValueError:
         return None, "El costo debe ser un número válido."
+    if costo != costo.to_integral_value():
+        return None, 'Ingresa el costo unitario en pesos colombianos enteros.'
     if costo <= 0:
         return None, "El costo debe ser mayor a cero."
     if costo > Decimal('99999999'):
@@ -1055,6 +1084,8 @@ def validar_gasto(post):
         monto = leer_decimal_co(monto)
     except ValueError:
         return None, "El monto debe ser un número válido."
+    if monto != monto.to_integral_value():
+        return None, 'Ingresa el monto en pesos colombianos enteros.'
     if monto <= 0:
         return None, "El monto debe ser mayor a cero."
     if monto > Decimal('9999999999'):
@@ -1171,15 +1202,25 @@ def eliminar_gasto(request, pk):
     return render(request, 'gasto_eliminar.html', {'gasto': gasto})
 
 #JOHAN descargar reporte EXCEL
+def importe_en_pesos(campo):
+    return Cast(Round(campo), BigIntegerField())
+
+
+def pesos_excel(valor):
+    return int(valor.to_integral_value(rounding=ROUND_HALF_UP))
+
+
 @login_required
+@transaction.atomic
 def descargar_reporte_excel(request):
     # Año del reporte: el actual, o ?anio=2025 en la URL
+    anio_actual = timezone.localdate().year
     try:
-        anio = int(request.GET.get('anio', timezone.localdate().year))
+        anio = int(request.GET.get('anio', anio_actual))
+        if not 1 <= anio <= 9999:
+            raise ValueError
     except ValueError:
-        anio = timezone.localdate().year
-    if not 2000 <= anio <= 2100:   # ?anio=0 o 99999 hacían fallar el servidor (error 500)
-        anio = timezone.localdate().year
+        anio = anio_actual
  
     def por_mes(queryset, campo):
         datos = (queryset.filter(fecha__year=anio)
@@ -1188,12 +1229,13 @@ def descargar_reporte_excel(request):
                  .annotate(suma=Sum(campo)))
         return {d['mes']: d['suma'] or 0 for d in datos}
  
-    ventas_mes = por_mes(Venta.objects, 'total')
-    # GASTOS = gastos operativos + alimento comprado, igual que el reporte de rentabilidad.
-    # Cada registro se cuenta una sola vez: los gastos salen de GastoOperativo y el alimento de Alimento.
-    gastos_mes = por_mes(GastoOperativo.objects, 'monto')
-    for mes, costo in por_mes(Alimento.objects, 'costo_total').items():
-        gastos_mes[mes] = gastos_mes.get(mes, 0) + costo
+    ventas_mes = por_mes(Venta.objects, importe_en_pesos('total'))
+    gastos_operativos_mes = por_mes(GastoOperativo.objects, importe_en_pesos('monto'))
+    alimento_mes = por_mes(Alimento.objects, importe_en_pesos('costo_total'))
+    gastos_mes = {
+        mes: gastos_operativos_mes.get(mes, 0) + alimento_mes.get(mes, 0)
+        for mes in gastos_operativos_mes.keys() | alimento_mes.keys()
+    }
     huevos_mes = por_mes(RegistroProduccion.objects, 'cantidad_huevos')
  
     # Bultos de alimento por mes (columnas "Compra" y "Consumo").
@@ -1206,19 +1248,22 @@ def descargar_reporte_excel(request):
  
     producciones = [(r.fecha, r.cantidad_huevos, r.cantidad_huevos_rotos, r.cantidad_cubetas)
                     for r in RegistroProduccion.objects.filter(fecha__year=anio).order_by('fecha')]
-    ventas = [(v.fecha, v.cliente.nombre, v.cantidad_cubetas, float(v.precio_unitario), float(v.total))
+    ventas = [(v.fecha, v.cliente.nombre, v.cantidad_cubetas, pesos_excel(v.precio_unitario), pesos_excel(v.total))
               for v in Venta.objects.filter(fecha__year=anio).select_related('cliente').order_by('fecha')]
-    gastos = [(g.fecha, g.get_categoria_display(), g.descripcion, float(g.monto))
+    gastos = [(g.fecha, g.get_categoria_display(), g.descripcion, pesos_excel(g.monto))
               for g in GastoOperativo.objects.filter(fecha__year=anio).order_by('fecha')]
-    # La hoja "Gastos" también lista las compras de alimento, para que sume lo mismo que la columna GASTOS
-    gastos += [(a.fecha, 'Alimento (compra)',
-                f'{a.get_tipo_display()}: {a.cantidad_bultos} bultos - {a.proveedor}', float(a.costo_total))
-               for a in Alimento.objects.filter(fecha__year=anio)]
-    gastos.sort(key=lambda g: g[0])
  
+    compras = Alimento.objects.filter(fecha__year=anio).order_by('fecha')
+    alimentos = [(compra.fecha, compra.get_tipo_display(), compra.cantidad_bultos,
+                  pesos_excel(compra.costo_unitario), pesos_excel(compra.costo_total)) for compra in compras]
+
+    gastos.extend((a.fecha, 'Alimento (compra)', a.get_tipo_display(), pesos_excel(a.costo_total))
+                  for a in compras)
+    gastos.sort(key=lambda fila: fila[0])
+
     contenido = construir_reporte(anio, ventas_mes, gastos_mes, huevos_mes,
                                   producciones, ventas, gastos,
-                                  compra_bultos, consumo_bultos)
+                                  compra_bultos, consumo_bultos, alimentos=alimentos)
  
     respuesta = HttpResponse(
         contenido,
@@ -1389,80 +1434,77 @@ def vacunacion_eliminar(request, pk):
     
     return render(request, 'vacunacion_eliminar.html', {'registro': registro})
 
+def formato_pesos(valor):
+    return f'{valor:,}'.replace(',', '.')
+
+
 @login_required
+@transaction.atomic
 def reporte_rentabilidad(request):
-    # Valores por defecto para el formulario
-    hoy = timezone.localdate()   # antes timezone.now().date(): después de las 7 p. m. daba la fecha de mañana (UTC)
-    inicio_mes = hoy.replace(day=1)
-    
-    fecha_inicio_str = request.GET.get('fecha_inicio')
-    fecha_fin_str = request.GET.get('fecha_fin')
-    
+    hoy = timezone.localdate()
     context = {
-        'fecha_inicio': fecha_inicio_str or inicio_mes.strftime('%Y-%m-%d'),
-        'fecha_fin': fecha_fin_str or hoy.strftime('%Y-%m-%d'),
-        'generado': False,
-        'error_fechas': None,
+        'fecha_inicio': request.GET.get('fecha_inicio', hoy.replace(day=1).isoformat()),
+        'fecha_fin': request.GET.get('fecha_fin', hoy.isoformat()),
     }
 
-    if fecha_inicio_str and fecha_fin_str:
-        try:
-            fecha_inicio = datetime.strptime(fecha_inicio_str, '%Y-%m-%d').date()
-            fecha_fin = datetime.strptime(fecha_fin_str, '%Y-%m-%d').date()
+    if 'fecha_inicio' not in request.GET and 'fecha_fin' not in request.GET:
+        return render(request, 'reporte_rentabilidad.html', context)
 
-            # ✅ CRITERIO 3: Validación de fechas
-            if fecha_inicio > fecha_fin:
-                context['error_fechas'] = "La fecha inicial no puede ser posterior a la fecha final."
-            else:
-                context['generado'] = True
-                
-                # 1. Costos de Alimento (Insumos)
-                costo_alimento = Alimento.objects.filter(
-                    fecha__range=[fecha_inicio, fecha_fin]
-                ).aggregate(total=Sum('costo_total'))['total'] or 0
-                
-                # 2. Costos de Gastos Operativos
-                costo_gastos = GastoOperativo.objects.filter(
-                    fecha__range=[fecha_inicio, fecha_fin]
-                ).aggregate(total=Sum('monto'))['total'] or 0
-                
-                # 3. Dosis de Vacunas
-                dosis_vacunas = RegistroVacunacion.objects.filter(
-                    fecha_aplicacion__range=[fecha_inicio, fecha_fin]
-                ).aggregate(total=Sum('gallinas_vacunadas'))['total'] or 0
-                
-                total_insumos = costo_alimento + costo_gastos
+    try:
+        inicio = date.fromisoformat(request.GET.get('fecha_inicio', ''))
+        fin = date.fromisoformat(request.GET.get('fecha_fin', ''))
+    except ValueError:
+        context['error_fechas'] = 'Ingresa una fecha inicial y una fecha final v?lidas.'
+        return render(request, 'reporte_rentabilidad.html', context)
 
-                # 4. Ingresos por Ventas (Huevos)
-                ingresos_ventas = Venta.objects.filter(
-                    fecha__range=[fecha_inicio, fecha_fin]
-                ).aggregate(total=Sum('total'))['total'] or 0
-                
-                # 5. Producción total de huevos en el periodo
-                produccion_huevos = RegistroProduccion.objects.filter(
-                    fecha__range=[fecha_inicio, fecha_fin]
-                ).aggregate(total=Sum('cantidad_huevos'))['total'] or 0
+    if inicio > fin:
+        context['error_fechas'] = 'La fecha inicial no puede ser posterior a la fecha final.'
+        return render(request, 'reporte_rentabilidad.html', context)
 
-                # ✅ CRITERIO 2: Cálculo del margen
-                margen = ingresos_ventas - total_insumos
-                es_rentable = margen >= 0
+    periodo = (inicio, fin)
+    compras = Alimento.objects.filter(fecha__range=periodo).aggregate(
+        costo=Sum(importe_en_pesos('costo_total'), default=0),
+        bultos=Sum('cantidad_bultos', default=0),
+    )
+    gastos = GastoOperativo.objects.filter(fecha__range=periodo).aggregate(
+        total=Sum(importe_en_pesos('monto'), default=0)
+    )['total']
+    ingresos = Venta.objects.filter(fecha__range=periodo).aggregate(
+        total=Sum(importe_en_pesos('total'), default=0)
+    )['total']
+    produccion = RegistroProduccion.objects.filter(fecha__range=periodo).aggregate(
+        huevos=Sum('cantidad_huevos', default=0),
+        rotos=Sum('cantidad_huevos_rotos', default=0),
+        cubetas=Sum('cantidad_cubetas', default=0),
+    )
+    consumo = RegistroConsumo.objects.filter(fecha__range=periodo).aggregate(
+        bultos=Sum('bultos_consumidos', default=0)
+    )['bultos']
+    dosis = RegistroVacunacion.objects.filter(fecha_aplicacion__range=periodo).aggregate(
+        total=Sum('gallinas_vacunadas', default=0)
+    )['total']
 
-                # Actualizamos el contexto con los resultados y formateamos los números
-                context.update({
-                    'costo_alimento': f"{int(costo_alimento):,}".replace(",", "."),
-                    'costo_gastos': f"{int(costo_gastos):,}".replace(",", "."),
-                    'dosis_vacunas': dosis_vacunas,
-                    'total_insumos': f"{int(total_insumos):,}".replace(",", "."),
-                    'ingresos_ventas': f"{int(ingresos_ventas):,}".replace(",", "."),
-                    'produccion_huevos': produccion_huevos,
-                    'margen': f"{int(margen):,}".replace(",", "."),
-                    'es_rentable': es_rentable,
-                    'fecha_inicio': fecha_inicio_str,
-                    'fecha_fin': fecha_fin_str,
-                })
-        except ValueError:
-            context['error_fechas'] = "Formato de fecha inválido."
-
+    costos = compras['costo'] + gastos
+    margen = ingresos - costos
+    context.update({
+        'generado': True,
+        'fecha_inicio': inicio.isoformat(),
+        'fecha_fin': fin.isoformat(),
+        'costo_alimento': formato_pesos(compras['costo']),
+        'costo_gastos': formato_pesos(gastos),
+        'total_insumos': formato_pesos(costos),
+        'ingresos_ventas': formato_pesos(ingresos),
+        'margen': formato_pesos(margen),
+        'es_rentable': margen > 0,
+        'equilibrio': margen == 0,
+        'produccion_huevos': produccion['huevos'],
+        'huevos_rotos': produccion['rotos'],
+        'cubetas_producidas': produccion['cubetas'],
+        'bultos_comprados': compras['bultos'],
+        'bultos_consumidos': f'{consumo:,.2f}'.translate(str.maketrans(',.', '.,')),
+        'dosis_vacunas': dosis,
+        'anio_excel': inicio.year if inicio.year == fin.year else None,
+    })
     return render(request, 'reporte_rentabilidad.html', context)
 
 @login_required
