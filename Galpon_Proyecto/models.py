@@ -54,7 +54,7 @@ class RegistroProduccion(models.Model):
 # REGISTRO DE CONSUMO DE ALIMENTO (JHON)
 class RegistroConsumo(models.Model):
     fecha = models.DateField(default=timezone.now)
-    poblacion_gallinas = models.PositiveIntegerField(default=1000)
+    poblacion_gallinas = models.PositiveIntegerField()
     bultos_consumidos = models.DecimalField(max_digits=5, decimal_places=2)
     kilos_por_bulto = models.DecimalField(max_digits=5, decimal_places=2, default=40)
     stock_disponible = models.DecimalField(max_digits=6, decimal_places=2, default=50)
@@ -104,6 +104,15 @@ class Lote(models.Model):
     def __str__(self):
         return self.nombre
 
+    @classmethod
+    def totales_poblacion(cls):
+        lotes = cls.objects.annotate(bajas=models.Sum('mortalidades__cantidad'))
+        inicial = actual = 0
+        for cantidad, bajas in lotes.values_list('cantidad_inicial', 'bajas'):
+            inicial += cantidad
+            actual += cantidad - (bajas or 0)
+        return inicial, actual
+
     @property
     def total_muertes(self):
         return self.mortalidades.aggregate(total=models.Sum('cantidad'))['total'] or 0
@@ -141,7 +150,7 @@ class RegistroMortalidad(models.Model):
 # VENTA DE HUEVOS Y CUBETAS (ANDRÉS)
 class Venta(models.Model):
     fecha = models.DateField(default=timezone.localdate)
-    cliente = models.CharField(max_length=150)
+    cliente = models.ForeignKey('Cliente', on_delete=models.PROTECT, related_name='ventas')
     cantidad_huevos = models.PositiveIntegerField()
     cantidad_cubetas = models.PositiveIntegerField()
     clasificacion = models.CharField(

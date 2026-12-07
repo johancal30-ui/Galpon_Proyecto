@@ -218,7 +218,7 @@
             <button type="submit">Guardar registro</button>
         </form>
 
-        <h3>Registros existentes</h3>
+        <h3 id="registros-produccion">Registros existentes</h3>
         <div class="tabla-wrapper">
             <table>
                 <thead>
@@ -237,7 +237,7 @@
                 <tbody>
                     {% for registro in registros %}
                     <tr>
-                        <td>{{ registro.fecha }}</td>
+                        <td>{{ registro.fecha|date:"d/m/Y" }}</td>
                         <td>{{ registro.cantidad_huevos }}</td>
                         <td>{{ registro.cantidad_huevos_rotos }}</td>
                         <td>{{ registro.cantidad_cubetas }}</td>
@@ -257,6 +257,8 @@
                 </tbody>
             </table>
         </div>
+
+        {% include 'paginacion.html' with pagina=registros rango=rango_paginas ancla='registros-produccion' %}
     </div>
 </body>
 </html>

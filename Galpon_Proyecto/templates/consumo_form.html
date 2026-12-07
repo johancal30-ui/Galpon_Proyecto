@@ -30,10 +30,13 @@
         box-shadow: 0 8px 22px rgba(139, 84, 20, .13);
         border: 2px solid var(--borde);
     }
-    
     .contenedor-volver {
-    padding: 20px 24px 0;
-    text-align: left;
+    position: absolute;
+    top: 18px;
+    left: 22px;
+    z-index: 5;
+    background: transparent;
+    padding: 0;
     }
     .btn-inicio {
     display: inline-block;
@@ -55,11 +58,35 @@
     }
     /* Encabezado */
     .registro-header {
-        position: relative;
-        padding: 45px 30px 55px;
-        text-align: center;
-        background: linear-gradient(135deg, var(--amarillo), var(--naranja));
-        overflow: hidden;
+    position: relative;
+    padding: 25px 30px 55px;
+    text-align: center;
+    background: linear-gradient(135deg, #F7C948, #F29E4C);
+    overflow: hidden;
+    .contenedor-volver {
+    position: absolute;
+    top: 18px;
+    left: 22px;
+    z-index: 5;
+    }
+
+    .btn-inicio {
+    display: inline-block;
+    padding: 8px 17px;
+    background: #3B2412;
+    color: #FFF6E3 !important;
+    border-radius: 20px;
+    text-decoration: none !important;
+    font-weight: bold;
+    font-size: 13px;
+    transition: .25s;
+    }   
+
+    .btn-inicio:hover {
+    background: #7A5A3A;
+    color: white !important;
+    transform: translateY(2px);
+    }
     }
 
     .registro-header::before {
@@ -301,15 +328,15 @@
 <div class="registro-alimento">
 
     <div class="registro-card">
-        
-        <div>
+
+    <!-- ENCABEZADO -->
+    <div class="registro-header">
+
+        <div class="contenedor-volver">
             <a href="{% url 'accounts:home' %}" class="btn-inicio">
                 🏠 Volver al inicio
             </a>
-        
         </div>
-        <!-- ENCABEZADO -->
-        <div class="registro-header">
 
             <div class="granja-icono">
                 🐔
@@ -371,10 +398,8 @@
 
 <div class="campo-alimento">
     <div class="campo-icono">🐔</div>
-    <label for="{{ form.poblacion_gallinas.id_for_label }}">
-        Población de gallinas
-    </label>
-    {{ form.poblacion_gallinas }}
+    <p>Aves vivas del galpón <strong>{{ poblacion_actual }}</strong></p>
+    <div class="ayuda">Se usa esta cantidad para calcular el consumo por gallina.</div>
 </div>
 
                 <button type="submit" class="btn-confirmar">

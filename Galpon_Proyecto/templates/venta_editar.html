@@ -232,12 +232,13 @@
             {% endif %}
             {% for campo in form %}
                 <div class="form-row">
-                    {{ campo.label_tag }}
-                    {{ campo }}
-                    {% if campo.errors %}<div class="error-campo">{{ campo.errors }}</div>{% endif %}
                     {% if campo.name == 'cliente' %}
-                        <a href="{% url 'registrar_cliente' %}?next_venta={{ venta.id }}" style="font-size:.85rem;font-weight:700;color:var(--naranja-fuerte)">+ Agregar cliente nuevo</a>
+                        {% include 'cliente_combo.html' with cliente_inicial_id=campo.value %}
+                    {% else %}
+                        {{ campo.label_tag }}
+                        {{ campo }}
                     {% endif %}
+                    {% if campo.errors %}<div class="error-campo">{{ campo.errors }}</div>{% endif %}
                 </div>
             {% endfor %}
 

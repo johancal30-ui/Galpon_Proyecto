@@ -260,8 +260,12 @@
             {% endif %}
             {% for campo in form %}
                 <div class="form-row">
-                    {{ campo.label_tag }}
-                    {{ campo }}
+                    {% if campo.name == 'cliente' %}
+                        {% include 'cliente_combo.html' with cliente_inicial_id=campo.value %}
+                    {% else %}
+                        {{ campo.label_tag }}
+                        {{ campo }}
+                    {% endif %}
                     {% if campo.errors %}<div class="error-campo">{{ campo.errors }}</div>{% endif %}
                 </div>
             {% endfor %}
@@ -269,7 +273,7 @@
             <button class="btn" type="submit">Registrar venta</button>
         </form>
 
-        <h3>Ventas registradas</h3>
+        <h3 id="ventas-registradas">Ventas registradas</h3>
         <form method="get">
             <label for="filtro_clasificacion">Filtrar por clasificación</label>
             <select id="filtro_clasificacion" name="clasificacion">
@@ -297,7 +301,7 @@
                 <tbody>
                     {% for venta in ventas %}
                     <tr>
-                        <td>{{ venta.fecha }}</td>
+                        <td>{{ venta.fecha|date:"d/m/Y" }}</td>
                         <td>{{ venta.cliente }}</td>
                         <td>{{ venta.cantidad_huevos }}</td>
                         <td>{{ venta.cantidad_cubetas }}</td>
@@ -317,6 +321,9 @@
                 </tbody>
             </table>
         </div>
+
+        {% include 'paginacion.html' with pagina=ventas rango=rango_paginas ancla='ventas-registradas' %}
     </div>
+
 </body>
 </html>

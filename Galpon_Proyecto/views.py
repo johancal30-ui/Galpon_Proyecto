@@ -1,5 +1,5 @@
 from copy import copy
-from django.forms import Select
+from django.core.paginator import Paginator
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test 
@@ -7,19 +7,21 @@ from django.db.models import Sum, Avg
 from django.utils import timezone
 from datetime import date
 from datetime import datetime
-from .models import (RegistroProduccion, RegistroConsumo, RegistroMortalidad,Venta, Alimento, Inventario, AlertaStock, GastoOperativo)
-from .forms import (RegistroConsumoForm, RegistroMortalidadForm,VentaForm, AlimentoForm, InventarioForm,AgregarBultosForm, GastoOperativoForm)
+from .models import (Lote, RegistroProduccion, RegistroConsumo, RegistroMortalidad,Venta, Alimento, Inventario, AlertaStock, GastoOperativo)
+from .forms import (CantidadInicialLoteForm, RegistroConsumoForm, RegistroMortalidadForm,VentaForm, AlimentoForm, InventarioForm,AgregarBultosForm, GastoOperativoForm)
 from django.db import transaction#creado por johan para descargar reporte excel:
 from datetime import date
 from django.db.models import Sum
 from django.db.models.functions import ExtractMonth
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
+from django.views.decorators.http import require_POST
 from .reportes import construir_reporte
 # creado por johan para CLIENTESS
 from .models import Cliente
 
 from .models import RegistroVacunacion 
 from .forms import RegistroVacunacionForm 
+
 from datetime import datetime
 from django.db.models import Sum
 from .forms import RegistroProduccionForm
@@ -58,7 +60,10 @@ def guardar_produccion(request, pk=None):
     contexto = {'form': form}
     if pk is not None:
         return render(request, 'produccion_editar.html', contexto)
-    contexto['registros'] = RegistroProduccion.objects.all()
+    paginator = Paginator(RegistroProduccion.objects.order_by('-fecha', '-pk'), 5)
+    registros = paginator.get_page(request.GET.get('page'))
+    contexto['registros'] = registros
+    contexto['rango_paginas'] = paginator.get_elided_page_range(registros.number, on_each_side=1, on_ends=1)
     return render(request, 'produccion.html', contexto)
 
 
@@ -101,7 +106,10 @@ def registrar_consumo(request):
                         tipo='alimento'
                     )
 
-                    if registro.bultos_consumidos > inventario.stock_actual:
+                    _, poblacion_actual = Lote.totales_poblacion()
+                    if poblacion_actual <= 0:
+                        form.add_error(None, 'No hay gallinas vivas para registrar el consumo.')
+                    elif registro.bultos_consumidos > inventario.stock_actual:
                         form.add_error(
                             'bultos_consumidos',
                             f'Solo quedan {inventario.stock_actual} '
@@ -109,6 +117,7 @@ def registrar_consumo(request):
                         )
                     else:
                         # Guardar el stock existente antes del consumo
+                        registro.poblacion_gallinas = poblacion_actual
                         registro.stock_disponible = inventario.stock_actual
                         registro.save()
 
@@ -157,6 +166,7 @@ def registrar_consumo(request):
 
     registros = RegistroConsumo.objects.all().order_by('-fecha', '-id')
     inventario = Inventario.objects.filter(tipo='alimento').first()
+    _, poblacion_actual = Lote.totales_poblacion()
 
     return render(
         request,
@@ -165,6 +175,7 @@ def registrar_consumo(request):
             'form': form,
             'registros': registros,
             'inventario': inventario,
+            'poblacion_actual': poblacion_actual,
         }
     )
 
@@ -172,27 +183,47 @@ def registrar_consumo(request):
 # MORTALIDAD (JEFFRY)
 @login_required
 def mortalidad_lista(request):
+    return mostrar_mortalidad(request)
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def editar_cantidad_inicial(request, pk):
+    lote = get_object_or_404(Lote.objects.select_for_update(), pk=pk)
+    form = CantidadInicialLoteForm(request.POST, instance=lote, prefix=f'lote-{pk}')
+    if form.is_valid():
+        lote.save(update_fields=['cantidad_inicial'])
+        messages.success(request, f'Cantidad inicial actualizada para {lote.nombre}.')
+        return redirect('mortalidad_lista')
+    return mostrar_mortalidad(request, form)
+
+
+def mostrar_mortalidad(request, form_lote=None):
     registros = RegistroMortalidad.objects.select_related('lote', 'registrado_por').all()
     total_cantidad = registros.aggregate(Sum('cantidad'))['cantidad__sum'] or 0
     lotes_afectados = registros.values('lote').distinct().count()
     total_registros = registros.count()
 
-    # NUEVO: Calcular los totales del inventario de TODOS los lotes
-    from .models import Lote
-    lotes = Lote.objects.all()
-    total_inicial_global = sum(lote.cantidad_inicial for lote in lotes)
-    total_actual_global = sum(lote.aves_vivas for lote in lotes)
+    total_inicial_global, total_actual_global = Lote.totales_poblacion()
+    formularios_lotes = [
+        form_lote if form_lote is not None and form_lote.instance.pk == lote.pk
+        else CantidadInicialLoteForm(instance=lote, prefix=f'lote-{lote.pk}')
+        for lote in Lote.objects.order_by('nombre', 'pk')
+    ]
 
     return render(request, 'mortalidad.html', {
         'registros': registros,
         'total_cantidad': total_cantidad,
         'lotes_afectados': lotes_afectados,
         'total_registros': total_registros,
-        'total_inicial_global': total_inicial_global,  # <-- Nuevo
-        'total_actual_global': total_actual_global,    # <-- Nuevo
+        'total_inicial_global': total_inicial_global,
+        'total_actual_global': total_actual_global,
+        'formularios_lotes': formularios_lotes,
     })
 
 @login_required
+@transaction.atomic
 def mortalidad_registrar(request):
     if request.method == 'POST':
         form = RegistroMortalidadForm(request.POST)
@@ -222,8 +253,12 @@ def mortalidad_eliminar(request, pk):
 
 
 @login_required
+@transaction.atomic
 def mortalidad_editar(request, pk):
-    registro = get_object_or_404(RegistroMortalidad, pk=pk)
+    registros = RegistroMortalidad.objects.all()
+    if request.method == 'POST':
+        registros = registros.select_for_update()
+    registro = get_object_or_404(registros, pk=pk)
     
     if request.method == 'POST':
         form = RegistroMortalidadForm(request.POST, instance=registro)
@@ -258,9 +293,13 @@ def registrar_venta(request):
     ingresos_hoy = Venta.objects.filter(fecha=hoy).aggregate(total=Sum('total'))['total'] or 0
     filtros_clasificacion = form.fields['clasificacion'].choices[1:]
     filtro = request.GET.get('clasificacion', '')
-    ventas = Venta.objects.order_by('-fecha', '-pk')
+    ventas_qs = Venta.objects.select_related('cliente').order_by('-fecha', '-pk')
     if filtro in dict(filtros_clasificacion):
-        ventas = ventas.filter(clasificacion='' if filtro == 'sin_clasificar' else filtro)
+        ventas_qs = ventas_qs.filter(clasificacion='' if filtro == 'sin_clasificar' else filtro)
+    else:
+        filtro = ''
+    paginator = Paginator(ventas_qs, 5)
+    ventas = paginator.get_page(request.GET.get('page'))
     for venta in ventas:
         venta.total_form = f"{int(venta.total):,}".replace(",", ".")
         venta.precio_form = f"{int(venta.precio_unitario):,}".replace(",", ".")
@@ -273,6 +312,9 @@ def registrar_venta(request):
         'stock_por_clasificacion': stock_por_clasificacion,
         'filtros_clasificacion': filtros_clasificacion,
         'filtro_clasificacion': filtro,
+        'filtros': f'&clasificacion={filtro}' if filtro else '',
+        'rango_paginas': paginator.get_elided_page_range(ventas.number, on_each_side=1, on_ends=1),
+        'clientes': form.fields['cliente'].queryset,
         'ingresos_hoy': f"{int(ingresos_hoy):,}".replace(",", "."),
     })
 
@@ -310,13 +352,11 @@ def editar_venta(request, pk):
         venta = get_object_or_404(Venta, pk=pk)
         form = VentaForm(instance=venta)
 
-    clientes = list(Cliente.objects.values_list('nombre', flat=True).distinct())
-    cliente_actual = form['cliente'].value()
-    if cliente_actual and cliente_actual not in clientes:
-        clientes.append(cliente_actual)
-    form.fields['cliente'].widget = Select(choices=[('', 'Selecciona un cliente'), *((nombre, nombre) for nombre in clientes)])
-
-    return render(request, 'venta_editar.html', {'form': form, 'venta': venta})
+    return render(request, 'venta_editar.html', {
+        'form': form,
+        'venta': venta,
+        'clientes': form.fields['cliente'].queryset,
+    })
 
 
 @login_required
@@ -336,6 +376,15 @@ def eliminar_venta(request, pk):
 
 #(ALIMENTO ANDRRES)
 
+def formato_cop(valor):
+    """Formatea un número como moneda colombiana: 200000 -> $200.000"""
+    if valor is None:
+        return "$0"
+    try:
+        return "${:,.0f}".format(float(valor)).replace(",", ".")
+    except (ValueError, TypeError):
+        return "$0"
+
 @login_required
 def registrar_alimento(request):
     form = AlimentoForm()
@@ -354,7 +403,7 @@ def registrar_alimento(request):
         if not tipo:
             error_manual = "Debes seleccionar un tipo de alimento."
 
-        # Validar cantidad
+                # Validar cantidad
         elif not cantidad:
             error_manual = "La cantidad de bultos es obligatoria."
         else:
@@ -365,25 +414,29 @@ def registrar_alimento(request):
             except (ValueError, TypeError):
                 error_manual = "La cantidad debe ser un número entero."
 
-        # Validar kilos por bulto
+        # Validar kilos por bulto (CORREGIDO PARA FORMATO COLOMBIA)
         if error_manual is None:
             if not kilos:
                 error_manual = "Los kilos por bulto son obligatorios."
             else:
                 try:
-                    kilos_float = float(kilos)
+                    # Limpiamos el string: quitamos puntos de miles y cambiamos coma por punto decimal
+                    kilos_limpio = str(kilos).replace('.', '').replace(',', '.')
+                    kilos_float = float(kilos_limpio)
                     if kilos_float <= 0:
                         error_manual = "Los kilos por bulto deben ser mayores a cero."
                 except (ValueError, TypeError):
                     error_manual = "Los kilos deben ser un número válido."
 
-        # Validar costo unitario
+        # Validar costo unitario (CORREGIDO PARA FORMATO COLOMBIA)
         if error_manual is None:
             if not costo:
                 error_manual = "El costo unitario es obligatorio."
             else:
                 try:
-                    costo_float = float(costo)
+                    # Limpiamos el string: quitamos puntos de miles y cambiamos coma por punto decimal
+                    costo_limpio = str(costo).replace('.', '').replace(',', '.')
+                    costo_float = float(costo_limpio)
                     if costo_float <= 0:
                         error_manual = "El costo debe ser mayor a cero."
                 except (ValueError, TypeError):
@@ -424,10 +477,15 @@ def registrar_alimento(request):
                 'proveedor': proveedor_ultimo,
             })
 
-    # Historial completo
-    historial = Alimento.objects.all()
+    # Historial paginado (5 por página)
+    historial_qs = Alimento.objects.all().order_by('-fecha', '-id')
+    paginator = Paginator(historial_qs, 5)
+    historial = paginator.get_page(request.GET.get('page'))
+    rango_paginas = paginator.get_elided_page_range(
+        historial.number, on_each_side=1, on_ends=1
+    )
 
-    # Cálculo del total invertido por período
+        # Cálculo del total invertido por período
     total_invertido = None
     fecha_desde = request.GET.get('fecha_desde', '').strip()
     fecha_hasta = request.GET.get('fecha_hasta', '').strip()
@@ -443,19 +501,30 @@ def registrar_alimento(request):
             total_invertido = None
 
     if total_invertido is not None:
-        total_invertido = f"{int(total_invertido):,}".replace(",", ".")
-    
+        total_invertido = formato_cop(total_invertido)
+
+    # Para conservar el filtro de fechas al cambiar de página
+    filtros = ''
+    if fecha_desde:
+        filtros += f'&fecha_desde={fecha_desde}'
+    if fecha_hasta:
+        filtros += f'&fecha_hasta={fecha_hasta}'
+
+    # Formatear costos solo de los registros de la página actual
     for a in historial:
-        a.costo_unit_form = f"{int(a.costo_unitario):,}".replace(",", ".")
-        a.costo_total_form = f"{int(a.costo_total):,}".replace(",", ".")
-        
+        a.costo_unit_form = formato_cop(a.costo_unitario)
+        a.costo_total_form = formato_cop(a.costo_total)
+
     for s in stock_por_tipo:
-        s['costo_total_form'] = f"{int(s['costo_total']):,}".replace(",", ".")
+        s['costo_total_form'] = formato_cop(s['costo_total'])
 
     return render(request, 'alimento.html', {
         'form': form,
         'stock_por_tipo': stock_por_tipo,
         'historial': historial,
+        'rango_paginas': rango_paginas,
+        'total_registros': paginator.count,
+        'filtros': filtros,
         'error_manual': error_manual,
         'total_invertido': total_invertido,
         'fecha_desde': fecha_desde,
@@ -643,6 +712,15 @@ def agregar_bultos(request):
 
 
 # GASTOS OPERATIVOS ANDRES
+
+def formato_numero(valor):
+    if valor is None:
+        return "0"
+    try:
+        return "{:,.0f}".format(float(valor)).replace(",", ".")
+    except (ValueError, TypeError):
+        return "0"
+
 @login_required
 def registrar_gasto(request):
     form = GastoOperativoForm()
@@ -657,15 +735,15 @@ def registrar_gasto(request):
 
         if not categoria:
             error_manual = "Debes seleccionar una categoría."
-
         elif not descripcion:
             error_manual = "La descripción es obligatoria."
-
         elif not monto:
             error_manual = "El monto es obligatorio."
         else:
             try:
-                monto_float = float(monto)
+                # AQUI ESTA LA MAGIA: Limpiamos los puntos de miles antes de convertir a número
+                monto_limpio = str(monto).replace('.', '').replace(',', '.')
+                monto_float = float(monto_limpio)
                 if monto_float <= 0:
                     error_manual = "El monto debe ser mayor a cero."
             except (ValueError, TypeError):
@@ -679,7 +757,8 @@ def registrar_gasto(request):
                 registrado_por=request.user,
             )
             gasto.save()
-            messages.success(request, f'Gasto registrado. Monto: ${gasto.monto}')
+            monto_bonito = formato_numero(gasto.monto)
+            messages.success(request, f'Gasto registrado. Monto: ${monto_bonito}')
             return redirect('registrar_gasto')
 
     hoy = date.today()
@@ -708,26 +787,29 @@ def registrar_gasto(request):
     else:
         costo_por_cubeta = 0
 
-    gastos = GastoOperativo.objects.all()
-
-    gastos_mes = f"{int(gastos_mes):,}".replace(",", ".")
-    gastos_totales = f"{int(gastos_totales):,}".replace(",", ".")
+    # --- PAGINACIÓN ---
+    gastos_list = GastoOperativo.objects.all().order_by('-fecha')
+    paginator = Paginator(gastos_list, 5)
+    page_number = request.GET.get('page')
+    gastos = paginator.get_page(page_number)
 
     for gasto in gastos:
-        gasto.monto_form = f"{int(gasto.monto):,}".replace(",", ".")    
+        gasto.monto_form = formato_numero(gasto.monto)    
+
+    gastos_mes_form = formato_numero(gastos_mes)
+    gastos_totales_form = formato_numero(gastos_totales)
 
     return render(request, 'gasto.html', {
         'form': form,
         'gastos': gastos,
         'error_manual': error_manual,
-        'gastos_mes': gastos_mes,
-        'gastos_totales': gastos_totales,
+        'gastos_mes': gastos_mes_form,
+        'gastos_totales': gastos_totales_form,
         'costo_alimento_mes': costo_alimento_mes,
         'cubetas_producidas': cubetas_producidas,
         'costo_total_mes': costo_total_mes,
         'costo_por_cubeta': costo_por_cubeta,
     })
-
 
 @login_required
 def editar_gasto(request, pk):
@@ -811,13 +893,14 @@ def descargar_reporte_excel(request):
     # Ajusta el nombre del modelo y el campo según lo que usó tu compañero:
     #   compra_bultos = por_mes(IngresoAlimento.objects, 'cantidad_bultos')
     #   consumo_bultos = por_mes(ConsumoAlimento.objects, 'cantidad_bultos')
-    compra_bultos = {}    # vacío = la columna sale en blanco
-    consumo_bultos = {}
+    # Bultos comprados y consumidos por mes
+    compra_bultos = por_mes(Alimento.objects, 'cantidad_bultos')
+    consumo_bultos = por_mes(RegistroConsumo.objects, 'bultos_consumidos')
  
     producciones = [(r.fecha, r.cantidad_huevos, r.cantidad_huevos_rotos, r.cantidad_cubetas)
                     for r in RegistroProduccion.objects.filter(fecha__year=anio).order_by('fecha')]
-    ventas = [(v.fecha, v.cliente, v.cantidad_cubetas, float(v.precio_unitario), float(v.total))
-              for v in Venta.objects.filter(fecha__year=anio).order_by('fecha')]
+    ventas = [(v.fecha, v.cliente.nombre, v.cantidad_cubetas, float(v.precio_unitario), float(v.total))
+              for v in Venta.objects.filter(fecha__year=anio).select_related('cliente').order_by('fecha')]
     gastos = [(g.fecha, g.get_categoria_display(), g.descripcion, float(g.monto))
               for g in GastoOperativo.objects.filter(fecha__year=anio).order_by('fecha')]
  
@@ -854,16 +937,32 @@ def registrar_cliente(request):
         'error_manual': error_manual,
     })
 
+@login_required
+@require_POST
+def crear_cliente_rapido(request):
+    nombre = request.POST.get('nombre', '').strip()
+    telefono = request.POST.get('telefono', '').strip()
+
+    if not nombre:
+        return JsonResponse({'ok': False, 'error': 'El nombre del cliente es obligatorio.'}, status=400)
+    if len(nombre) > 100:
+        return JsonResponse({'ok': False, 'error': 'El nombre no puede pasar de 100 caracteres.'}, status=400)
+    if len(telefono) > 20:
+        return JsonResponse({'ok': False, 'error': 'El teléfono no puede pasar de 20 caracteres.'}, status=400)
+
+    existente = Cliente.objects.filter(nombre__iexact=nombre).first()
+    if existente:
+        return JsonResponse({'ok': True, 'id': existente.id, 'nombre': existente.nombre, 'ya_existia': True})
+
+    cliente = Cliente.objects.create(nombre=nombre, telefono=telefono)
+    return JsonResponse({'ok': True, 'id': cliente.id, 'nombre': cliente.nombre, 'ya_existia': False})
+
 # VACUNACIÓN (JEFFRY - HU-005)
 @login_required
 def vacunacion_lista(request):
     registros = RegistroVacunacion.objects.select_related('lote', 'registrado_por').all()
     
-    # NUEVO: Calcular totales globales de inventario
-    from .models import Lote
-    lotes = Lote.objects.all()
-    total_inicial_global = sum(lote.cantidad_inicial for lote in lotes)
-    total_actual_global = sum(lote.aves_vivas for lote in lotes)
+    total_inicial_global, total_actual_global = Lote.totales_poblacion()
     
     # NUEVO: Calcular total de dosis aplicadas
     total_vacunadas_global = registros.aggregate(Sum('gallinas_vacunadas'))['gallinas_vacunadas__sum'] or 0

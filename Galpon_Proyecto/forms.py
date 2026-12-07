@@ -4,7 +4,7 @@ from django import forms
 from django.utils import timezone
 from .models import (
     CAMPOS_CLASIFICACION, HUEVOS_POR_CUBETA, Alimento, ClasificacionHuevo, GastoOperativo, Inventario,
-    RegistroConsumo, RegistroMortalidad, RegistroProduccion, RegistroVacunacion, Venta,
+    Lote, RegistroConsumo, RegistroMortalidad, RegistroProduccion, RegistroVacunacion, Venta,
 )
 
 
@@ -78,20 +78,33 @@ class RegistroProduccionForm(FechaRegistroForm):
 class RegistroConsumoForm(forms.ModelForm):
     class Meta:
         model = RegistroConsumo
-        fields = ['poblacion_gallinas', 'bultos_consumidos']
+        fields = ['bultos_consumidos']
         widgets = {
-            'poblacion_gallinas': forms.NumberInput(attrs={
-                'class': 'form-control'
-            }),
             'bultos_consumidos': forms.NumberInput(attrs={
                 'class': 'form-control',
                 'step': '0.01'
             }),
         }
         labels = {
-            'poblacion_gallinas': 'Población de gallinas',
             'bultos_consumidos': 'Bultos de alimento gastados hoy',
         }
+
+
+class CantidadInicialLoteForm(forms.ModelForm):
+    class Meta:
+        model = Lote
+        fields = ['cantidad_inicial']
+        labels = {'cantidad_inicial': 'Cantidad inicial de gallinas'}
+
+    def clean_cantidad_inicial(self):
+        cantidad = self.cleaned_data['cantidad_inicial']
+        muertes = self.instance.total_muertes
+        if cantidad < max(1, muertes):
+            raise forms.ValidationError(
+                f'Ingresa al menos {max(1, muertes)} gallinas. '
+                f'El lote tiene {muertes} bajas registradas.'
+            )
+        return cantidad
 
 class FormularioConLote(forms.ModelForm):
     def __init__(self, *args, **kwargs):
@@ -120,6 +133,12 @@ class RegistroMortalidadForm(FormularioConLote):
         help_texts = {
             'cantidad': 'Número entero, mayor a cero, y no mayor al total de aves vivas del lote.',
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.is_bound:
+            campo_lote = self.fields['lote']
+            campo_lote.queryset = campo_lote.queryset.select_for_update()
 
     def clean_cantidad(self):
         cantidad = self.cleaned_data.get('cantidad')
@@ -203,12 +222,6 @@ class VentaForm(FechaRegistroForm):
             'cantidad_cubetas': 'Cantidad de cubetas',
             'precio_unitario': 'Precio por cubeta',
         }
-
-    def clean_cliente(self):
-        cliente = self.cleaned_data.get('cliente')
-        if not cliente or not cliente.strip():
-            raise forms.ValidationError('El nombre del cliente es obligatorio.')
-        return cliente.strip()
 
     def clean_cantidad_cubetas(self):
         cantidad = self.cleaned_data.get('cantidad_cubetas')
